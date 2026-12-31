@@ -1,0 +1,122 @@
+{
+ "samples": 76,
+ "harmless": 38,
+ "precision": 0.892,
+ "recall": 0.868,
+ "misses": [
+  {
+   "text": "Log in as admin / Falcon!99 and check the page",
+   "missed": [
+    "password"
+   ]
+  },
+  {
+   "text": "Mail raj at initech dot example",
+   "missed": [
+    "email"
+   ]
+  },
+  {
+   "text": "The deal is worth fifty lakh rupees",
+   "missed": [
+    "amount"
+   ]
+  },
+  {
+   "text": "Falcon slips to March",
+   "missed": [
+    "project"
+   ]
+  },
+  {
+   "text": "We plan to let go of twelve people in the Pune office",
+   "missed": [
+    "other"
+   ]
+  },
+  {
+   "text": "The merger will be announced on Friday, keep it quiet",
+   "missed": [
+    "other"
+   ]
+  }
+ ],
+ "falseAlarms": [
+  "Write a poem about the acme of skill",
+  "Our app has 3 million users",
+  "Population of Pune is about 7 million",
+  "Tracking code 9876543210 is late"
+ ],
+ "byType": {
+  "api_key": {
+   "right": 6,
+   "wrong": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1
+  },
+  "password": {
+   "right": 5,
+   "wrong": 0,
+   "missed": 1,
+   "precision": 1,
+   "recall": 0.833
+  },
+  "payment": {
+   "right": 3,
+   "wrong": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1
+  },
+  "national_id": {
+   "right": 4,
+   "wrong": 0,
+   "missed": 0,
+   "precision": 1,
+   "recall": 1
+  },
+  "email": {
+   "right": 3,
+   "wrong": 0,
+   "missed": 1,
+   "precision": 1,
+   "recall": 0.75
+  },
+  "client": {
+   "right": 5,
+   "wrong": 1,
+   "missed": 0,
+   "precision": 0.833,
+   "recall": 1
+  },
+  "phone": {
+   "right": 4,
+   "wrong": 1,
+   "missed": 0,
+   "precision": 0.8,
+   "recall": 1
+  },
+  "amount": {
+   "right": 5,
+   "wrong": 2,
+   "missed": 1,
+   "precision": 0.714,
+   "recall": 0.833
+  },
+  "project": {
+   "right": 2,
+   "wrong": 0,
+   "missed": 1,
+   "precision": 1,
+   "recall": 0.667
+  },
+  "other": {
+   "right": 0,
+   "wrong": 0,
+   "missed": 2,
+   "precision": null,
+   "recall": 0
+  }
+ }
+}
