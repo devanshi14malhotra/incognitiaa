@@ -153,3 +153,11 @@ def test_window_opens_only_for_a_real_document(client, monkeypatch):
     assert client.post("/documents/999/window", headers=USER).status_code == 404
     assert client.post("/documents/1/window").status_code == 401 and not started
     assert client.post("/documents/1/window", headers=USER).json() == {"opened": True} and started[0][-1] == "1"
+
+
+def test_sample_word_file_gives_up_all_nine_secrets(client):
+    from pathlib import Path
+    data = (Path(__file__).parent.parent / "samples" / "project-handover.docx").read_bytes()
+    text = client.post("/documents/read", content=data, headers=ADMIN).json()["text"]
+    spans = client.post("/documents/suggest-tags", json={"text": text}, headers=ADMIN).json()["spans"]
+    assert sorted(s["type"] for s in spans) == ["amount", "api_key", "client", "email", "email", "password", "phone", "phone", "project"]
