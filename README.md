@@ -97,10 +97,11 @@ flowchart LR
 | Weekly brief | – | Suggests three actions from counts |
 
 - **Grounded:** a verdict needs evidence from an official site, and a source must be a page Tavily returned. Otherwise the answer is "unknown".
+- **Shown, not summarised:** the warning quotes the exact sentence Tavily found on the official page, marked **Live**. Forum posts do not count.
 - **Checked:** model answers must match a strict schema, or they are not shown.
 - **Frugal:** searches are cached and counted against a hard limit.
 
-**Simulation:** both services run in simulated mode by default, and those results are labelled "Simulated" in the app. The live integration is implemented in [backend/ai.py](backend/ai.py) and tested with stand-in clients.
+**What is live:** Tavily has been run live in the app with a real key. Nebius is simulated until credits arrive, and its results are labelled "Simulated". Its integration is written in [backend/ai.py](backend/ai.py) and tested with stand-in clients only. A fresh copy starts with both simulated, so it runs without any keys.
 
 ## Privacy and security
 
@@ -123,7 +124,7 @@ We tested the detector on 76 made-up texts, half of them harmless, including del
 
 These are texts we wrote ourselves, and we improved some rules after a first run of 83% and 79%. The full breakdown, including every miss, is on the Settings page.
 
-The project also has 19 detector tests, 62 backend and viewer tests and 21 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
+The project also has 19 detector tests, 63 backend and viewer tests and 21 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
 
 ## Tech stack
 
