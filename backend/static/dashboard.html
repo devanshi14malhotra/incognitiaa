@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hush dashboard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#faf8f3;color:#1d1b2e;display:flex;min-height:100vh}
+nav{width:200px;padding:20px;border-right:1px solid #e4e0d6}nav b{display:block;font-size:24px;border-bottom:8px solid;margin-bottom:16px}
+nav a{display:block;padding:8px;color:inherit}main{flex:1;padding:24px;min-width:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card{background:#fff;border:1px solid #e4e0d6;border-radius:16px;padding:16px;margin-bottom:12px;overflow-x:auto}.big{font-size:32px;font-weight:700}
+input,button{font:inherit;padding:10px 14px;border-radius:999px;border:1px solid #8a8698}button{background:#1d1b2e;color:#fff;cursor:pointer}
+:focus-visible{outline:3px solid #3d35b0;outline-offset:2px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #e4e0d6}
+@media(max-width:640px){body{display:block}nav{width:auto;border:0}}
+</style>
+<nav aria-label="Main"><b>Hush</b><a href="/dashboard" aria-current="page">Overview</a><a href="/demo">Practice page</a><a href="/viewer">Document viewer</a></nav>
+<main><h1>Overview</h1>
+<form class="card" id="f"><label for="key">Admin password</label> <input id="key" type="password" autocomplete="off"> <button>Show alerts</button> <span id="msg" role="status"></span></form>
+<div class="cards"><div class="card">Needs action<div class="big" id="need">–</div></div><div class="card">Caught today<div class="big" id="today">–</div></div>
+<div class="card">Tavily calls used<div class="big" id="used">–</div><span id="modes"></span></div></div>
+<div class="card"><table id="t" aria-label="Alerts"></table></div></main>
+<script>
+const NEXT = { api_key: "Reset the key", password: "Reset the password", client: "Talk to the data owner",
+  amount: "Talk to the data owner", email: "Remind the team about customer data", phone: "Remind the team about customer data" };
+const row = (cells, tag = "td") => { const tr = t.insertRow(); for (const c of cells) tr.appendChild(document.createElement(tag)).textContent = c; };
+f.onsubmit = async (e) => {
+  e.preventDefault();
+  const get = (url) => fetch(url, { headers: { "x-key": key.value } });
+  const r = await get("/alerts");
+  t.textContent = "";
+  if (!r.ok) return (msg.textContent = "That password did not work.");
+  const list = await r.json(), u = await (await get("/usage")).json();
+  msg.textContent = list.length ? "" : "No alerts yet. Try the practice page.";
+  need.textContent = list.filter(a => a.action === "original").length;
+  today.textContent = list.filter(a => a.at.startsWith(new Date().toISOString().slice(0, 10))).length;
+  used.textContent = `${u.used} / ${u.cap}`;
+  modes.textContent = `Tavily: ${u.tavily}. Nebius: ${u.nebius === "mock" ? "simulated" : "live"}.`;
+  row(["Time (UTC)", "Found", "Tool", "Risk", "Employee did", "Next step"], "th");
+  for (const a of list) row([a.at, a.type, a.domain, a.severity, a.action, a.action === "original" ? NEXT[a.type] : "Nothing urgent"]);
+};
+</script></html>

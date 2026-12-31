@@ -1,0 +1,6 @@
+Project Falcon (made-up data)
+
+Client: <secret type="client">Acme</secret>
+Budget: <secret type="amount">₹50 lakh</secret>
+Contact: <secret type="email">priya@acme.example</secret>
+Deadline: end of March
