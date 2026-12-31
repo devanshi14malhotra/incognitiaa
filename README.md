@@ -53,10 +53,11 @@ The AI can still help. The secret never leaves the device. The security team lea
 - **Privacy by design:** no text and no names, and small teams are hidden from the team chart.
 
 ### For document owners
-- **Suggested secrets:** AI proposes what to hide, and a person approves it.
-- **Protected viewer:** hidden values show as `*****`, copying is off, and the reader's name is watermarked across the page.
-- **Hold to reveal:** authorised readers see one value for up to 5 seconds, and every reveal is logged.
-- **Desktop viewer** built to block screen capture.
+- **Open a Word or text file:** the app suggests the keys, passwords and names to hide, and a person approves them.
+- **Safe copy:** download the document with every secret replaced by `*****`, ready to send to anyone.
+- **Protected window:** goes black in screenshots, recordings and screen sharing, like a film on a streaming app.
+- **Hold to reveal:** in that window only, authorised readers see one value for up to 5 seconds. Every reveal is logged.
+- **Browser view:** stars only, with the reader's name watermarked across the page. Real values are never sent to it.
 
 ## Screenshots
 
@@ -118,7 +119,7 @@ We tested the detector on 76 made-up texts, half of them harmless, including del
 
 These are texts we wrote ourselves, and we improved some rules after a first run of 83% and 79%. The full breakdown, including every miss, is on the Settings page.
 
-The project also has 19 detector tests, 55 backend tests and 18 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
+The project also has 19 detector tests, 61 backend and viewer tests and 18 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
 
 ## Tech stack
 
@@ -128,7 +129,7 @@ The project also has 19 detector tests, 55 backend tests and 18 end-to-end check
 | Backend | Python, FastAPI, SQLite |
 | AI and search | Nebius Token Factory, Tavily |
 | Dashboard | HTML, CSS and JavaScript, no build step |
-| Desktop viewer | Electron |
+| Protected window | Python and Tkinter, using Windows' own capture protection |
 | Tests | pytest, Node test runner, Chrome DevTools Protocol |
 
 ## Getting started
@@ -157,15 +158,11 @@ Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**
 |---|---|---|
 | Practice chat | http://localhost:8000/practice | – |
 | Dashboard | http://localhost:8000/dashboard | `admin-demo` |
-| Protected viewer | http://localhost:8000/viewer | `reveal-demo` to reveal values |
+| Documents | http://localhost:8000/documents-page | `admin-demo` |
 
-**4. Desktop viewer (optional, needs Node.js)**
+**4. Open the protected window (Windows)**
 
-```bash
-cd viewer
-npm install
-npm start
-```
+On the Documents page, press **Protected window** next to a document. Use the key `reveal-demo` to reveal values. Take a screenshot to see it go black.
 
 <details>
 <summary><b>Use the live services</b></summary>
@@ -201,13 +198,13 @@ node tests/accuracy.js
 extension/   Chrome extension: detection, warning, popup, options
 backend/     API, AI and search, storage
   static/    Dashboard, practice chat, documents, viewer
-viewer/      Electron desktop viewer
+viewer/      Protected window that goes black in screenshots
 tests/       Unit, API, end-to-end and accuracy tests
 ```
 
 ## Limits
 
-Incognitiaa lowers the risk of a leak but cannot remove it. It does not check typed text or uploaded files, and rules can miss vaguely worded secrets. Screen capture protection cannot stop a phone camera. The demo keys stand in for real sign-in.
+Incognitiaa lowers the risk of a leak but cannot remove it. It does not check typed text or uploaded files, and rules can miss vaguely worded secrets. The protected window needs Windows, and cannot stop a phone camera. Saved documents are not encrypted yet. The demo keys stand in for real sign-in.
 
 ## What's next
 
