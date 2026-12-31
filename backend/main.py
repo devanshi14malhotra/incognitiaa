@@ -13,11 +13,11 @@ import ai
 
 HERE = Path(__file__).parent
 load_dotenv(HERE / ".env")
-app = FastAPI(title="Hush")
+app = FastAPI(title="Incognitiaa")
 
 
 def db():
-    con = sqlite3.connect(HERE / "hush.db")
+    con = sqlite3.connect(HERE / "incognitiaa.db")
     con.execute("CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, type, domain, severity, action, "
                 "at DEFAULT CURRENT_TIMESTAMP)")
     return con

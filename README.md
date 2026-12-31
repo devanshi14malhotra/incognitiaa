@@ -1,4 +1,4 @@
-# Hush: use AI, keep secrets
+# Incognitiaa: use AI, keep secrets
 
 ## Backend
     cd backend

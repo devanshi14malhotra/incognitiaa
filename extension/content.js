@@ -9,10 +9,10 @@ window.addEventListener("paste", (event) => {
 }, true);
 
 function warn(original, result, target) {
-  document.getElementById("hush-root")?.remove();
+  document.getElementById("incognitiaa-root")?.remove();
   const domain = location.hostname;
   const host = document.createElement("div");
-  host.id = "hush-root";
+  host.id = "incognitiaa-root";
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `<style>
     .veil{position:fixed;inset:0;z-index:2147483647;background:#14122199;display:grid;place-items:center;font:15px/1.5 system-ui,sans-serif}
@@ -20,7 +20,7 @@ function warn(original, result, target) {
     h2{margin:0 0 4px;font-size:20px} pre{white-space:pre-wrap;background:#eeedf8;padding:10px;max-height:140px;overflow:auto}
     button{font:inherit;padding:8px 12px;margin:4px 6px 0 0;border:1px solid #3d35b0;background:#fff;color:#3d35b0;border-radius:999px;cursor:pointer}
     .main{background:#3d35b0;color:#fff} a{color:#3d35b0}
-  </style><div class="veil"><div class="box" role="dialog" aria-label="Hush warning">
+  </style><div class="veil"><div class="box" role="dialog" aria-label="Incognitiaa warning">
     <h2></h2><div id="why"></div><pre></pre><p id="tool">Checking this tool's data policy…</p><p id="deep"></p>
     <button class="main" id="safe">Paste a safer version</button><button id="check">Check masked text in the cloud</button>
     <button id="orig">Paste original</button><button id="cancel">Don’t paste</button>

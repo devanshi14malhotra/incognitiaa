@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Hush",
+  "name": "Incognitiaa",
   "version": "0.1.0",
   "description": "Warns before secrets are pasted into AI sites.",
   "background": { "service_worker": "background.js" },
