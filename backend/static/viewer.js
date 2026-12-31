@@ -26,7 +26,7 @@ $("enter").onsubmit = async (event) => {
     $("title").textContent = doc.name;
     $("hint").textContent = key ? "Hold a hidden value to read it for up to 5 seconds. Each reveal is recorded with your name." : "Values shown as ***** are hidden. You need a reveal key to read them.";
     $("doc").replaceChildren(...doc.parts.map((p) => (p.text !== undefined ? p.text : field(doc.id, p))));
-    $("mark").replaceChildren(...Array.from({ length: 60 }, () => el("span", {}, `${viewer} · ${new Date().toLocaleString()}`)));
+    $("watermark").replaceChildren(...Array.from({ length: 60 }, () => el("span", {}, `${viewer} · ${new Date().toLocaleString()}`)));
     $("ask").hidden = true;
     $("paper").hidden = false;
     $("close").focus();

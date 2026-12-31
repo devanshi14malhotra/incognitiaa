@@ -10,7 +10,7 @@ function draw([info, usage, alerts]) {
   $("modes").replaceChildren(...["tavily", "nebius"].map((s) => el("span", { className: `pill ${usage[s] === "live" ? "good" : "medium"}` }, `${s === "tavily" ? "Tavily" : "Nebius"}: ${usage[s] === "live" ? "live" : "Simulated"}`)));
   $("stats").replaceChildren(...[["Caught today", info.today], ["Caught in 7 days", info.total], ["Used the safer version", info.by_action.masked || 0]]
     .map(([name, n]) => el("section", { className: "card" }, el("div", { className: "muted" }, name), el("div", { className: "stat" }, String(n)))));
-  const top = alerts.filter(urgent).slice(0, 3);
+  const top = alerts.filter(urgent).sort((a, b) => (b.action === "original") - (a.action === "original")).slice(0, 3); // leaks first
   $("next").replaceChildren(...(top.length ? top.map((a) => alertCard(a, redraw)) : [el("p", { className: "muted" }, alerts.length ? "Nothing urgent. Well done." : "No alerts yet. Try the practice page, or add sample alerts in Settings.")]));
   const inOrder = Object.fromEntries(["high", "medium", "low"].filter((s) => info.by_severity[s]).map((s) => [s, info.by_severity[s]]));
   bars($("c-severity"), inOrder, LEVELS);

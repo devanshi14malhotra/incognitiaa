@@ -10,6 +10,7 @@ body { margin: 0; font: 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; backg
 h1, h2, h3 { font-weight: 550; line-height: 1.25; margin: 0; }
 h1 { font-size: 25px; } h2 { font-size: 20px; } h3 { font-size: 17px; margin-top: 20px; }
 p { margin: 8px 0 12px; }
+h2 + div { margin-top: 10px; } #tags > .btn { margin: 10px 0; }
 a { color: var(--accent); }
 .muted { color: var(--muted); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -56,6 +57,7 @@ form .btn { margin-top: 14px; }
 .daynames { display: flex; gap: 8px; margin-top: 4px; } .daynames span { flex: 1; text-align: center; }
 
 .alert { border-top: 1px solid var(--line); padding: 16px 0; } .alert:last-child { padding-bottom: 0; }
+.row + div > .alert:first-child { margin-top: 14px; }
 .alert h3 { margin: 0; } .meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0; color: var(--muted); } .meta b { color: var(--ink); font-weight: 600; }
 .alert ol, .steps { margin: 8px 0 12px; padding-left: 22px; } summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 table.data { width: 100%; border-collapse: collapse; } .data th, .data td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; } .data td { font-variant-numeric: tabular-nums; }
@@ -67,7 +69,7 @@ pre, #doc { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; backg
 
 .paper { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; min-height: 420px; } #doc { font-size: 18px; line-height: 1.8; background: none; border: 0; padding: 8px 0; }
 .secret { font: inherit; border: 1px dashed var(--accent); color: var(--accent); background: var(--surface); border-radius: 8px; padding: 0 8px; cursor: pointer; touch-action: none; } .secret.shown { background: var(--medium-bg); color: var(--ink); border-style: solid; }
-#mark { position: absolute; inset: -20%; pointer-events: none; display: flex; flex-wrap: wrap; align-content: space-around; gap: 48px 40px; transform: rotate(-20deg); opacity: .17; overflow: hidden; }
+#watermark { position: absolute; inset: -20%; pointer-events: none; display: flex; flex-wrap: wrap; align-content: space-around; gap: 48px 40px; transform: rotate(-20deg); opacity: .17; overflow: hidden; }
 .desktop nav { display: none; }
 
 @media (max-width: 1000px) { .two, .wide-left { grid-template-columns: minmax(0, 1fr); } }
