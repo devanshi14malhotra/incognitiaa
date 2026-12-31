@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Hush",
+  "version": "0.1.0",
+  "description": "Warns before secrets are pasted into AI sites.",
+  "background": { "service_worker": "background.js" },
+  "host_permissions": ["http://localhost:8000/*"],
+  "content_scripts": [{
+    "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*", "http://localhost/demo*"],
+    "js": ["detector.js", "content.js"],
+    "run_at": "document_start"
+  }]
+}
