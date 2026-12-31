@@ -90,11 +90,11 @@ class Page {
     await until("copied", () => this.js(`copied.textContent.includes(${JSON.stringify(name)}) && document.activeElement===box`));
     await this.paste();
   }
-  async shot(name, width = 1280, height = 900) {
+  async shot(name, width = 1280, height = 900, full = true) {
     if (!SHOTS) return;
     await this.on("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     await sleep(120);
-    const { data } = await this.on("Page.captureScreenshot", { captureBeyondViewport: true });
+    const { data } = await this.on("Page.captureScreenshot", { captureBeyondViewport: full });
     fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(data, "base64"));
     await this.on("Emulation.clearDeviceMetricsOverride");
   }
@@ -140,7 +140,7 @@ async function main() {
     assert.match(text, /\[CLIENT_1\]'s budget is \[AMOUNT_1\] for \[PROJECT_1\]/);
     assert.ok(!/Paste original/.test(text) && !/Acme|50 lakh|Falcon/.test(text));
     assert.strictEqual(await page.js("box.value"), "");
-    await page.shot("dialog");
+    await page.shot("dialog", 1280, 860, false);
     await page.press("Writing");
     const start = Date.now();
     await page.press("Paste a safer version");
@@ -208,7 +208,7 @@ async function main() {
   await check("popup lists payloads and can switch checking off", async () => {
     const p = await Page.open(`chrome-extension://${id}/popup.html`);
     await until("list", () => p.js("list.innerText.includes('/check-masked') && list.innerText.includes('[EMAIL_1]')"));
-    await p.shot("popup", 400, 700);
+    await p.shot("popup", 400, 700, false);
     await p.js("on.click()");
     await cdp("Target.activateTarget", { targetId: page.target });
     await until("off", () => page.js("ext.textContent.includes('switched off')"));
@@ -243,6 +243,7 @@ async function main() {
     await go("/dashboard", "document.querySelectorAll('#next article').length===3 && document.querySelectorAll('.days li').length===7");
     await p.js("getbrief.click()");
     await until("brief", () => p.js("document.querySelectorAll('#brief li').length===3 && brief.innerText.includes('Simulated')"));
+    await p.shot("overview-top", 1280, 1000, false);
     await narrow("overview");
     await go("/alerts-page", "document.querySelectorAll('#list article').length>10");
     const open = await p.js("document.querySelectorAll('#list article').length");
@@ -270,7 +271,7 @@ async function main() {
     await until("open", () => p.js("!paper.hidden && document.querySelectorAll('.secret').length===3"));
     assert.ok(!/Acme|50 lakh/.test(await p.js("document.documentElement.outerHTML")));
     assert.ok(await p.js("watermark.textContent.includes('Test Viewer')"));
-    await p.shot("viewer");
+    await p.shot("viewer", 1280, 640, false);
     const at = await p.js("(()=>{const r=document.querySelectorAll('.secret')[1].getBoundingClientRect();return {x:r.x+10,y:r.y+8}})()");
     const mouse = (type) => p.on("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
     await cdp("Target.activateTarget", { targetId: p.target });
