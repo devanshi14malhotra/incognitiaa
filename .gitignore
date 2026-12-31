@@ -10,5 +10,6 @@ __pycache__/
 
 # Local notes: only the README is shared
 docs/
+videos/
 /*.md
 !/README.md
