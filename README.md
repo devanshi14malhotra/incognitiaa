@@ -37,6 +37,8 @@ The AI can still help. The secret never leaves the device. The security team lea
 
 ### For employees
 - **Paste and drop protection** on ChatGPT, Claude and Gemini. Harmless text goes straight in.
+- **File uploads too:** Word and text files are read on the device before the site gets them, and swapped for a safe copy if they hold secrets.
+- **Gmail attachments:** the same check before a file joins a draft. What you write in the email is never read.
 - **Nine kinds of secret:** API keys, passwords, card numbers, government IDs (PAN and Aadhaar), client names, project names, emails, phone numbers and money amounts.
 - **Safer version in one click,** with numbered placeholders that stay consistent, so the AI's answer still makes sense.
 - **Clear risk levels** with a plain reason. High-risk originals cannot be pasted.
@@ -102,7 +104,9 @@ flowchart LR
 
 ## Privacy and security
 
-- Detection runs entirely on the device. The original text is never stored, logged or sent to our server.
+- Pasted text and uploaded files are checked entirely on the device. The original is never stored, logged or sent to our server.
+- The extension runs only on ChatGPT, Claude, Gemini, Gmail and the practice page. It looks at the moment something is pasted, dropped or attached, and does not record typing.
+- In Gmail it looks only at attachments, not at your inbox or what you write.
 - The alert API accepts only fixed lists of values, so there is nowhere to put text or a name.
 - The warning sits in a closed shadow root, out of reach of the page's own scripts.
 - Only the extension's background worker uses the network, and only to reach the local backend.
@@ -119,7 +123,7 @@ We tested the detector on 76 made-up texts, half of them harmless, including del
 
 These are texts we wrote ourselves, and we improved some rules after a first run of 83% and 79%. The full breakdown, including every miss, is on the Settings page.
 
-The project also has 19 detector tests, 62 backend and viewer tests and 18 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
+The project also has 19 detector tests, 62 backend and viewer tests and 21 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
 
 ## Tech stack
 
@@ -168,11 +172,12 @@ On the Documents page, press **Protected window** next to a document. Use the ke
 
 [samples/project-handover.docx](samples/project-handover.docx) is a Word file with nine made-up secrets.
 
-1. **Paste it into ChatGPT.** Open the file, copy everything and paste it into the chat. The paste is held, and the safer version has all nine replaced.
-2. **Make a copy you can share.** On the Documents page, open the file, press **Suggest secrets**, approve them and save. Then press **Safe copy**. That file is safe to upload to ChatGPT or email.
-3. **Read the real values.** Press **Protected window**, enter your name and `reveal-demo`, and hold a hidden value.
-4. **Try to screenshot it.** The window is black.
-5. **See who looked.** Refresh the Documents page to see the reveal log.
+1. **Upload it to ChatGPT, or attach it in Gmail.** The file is held. Choose **Attach a safe copy** and the site gets a version with no secrets.
+2. **Paste it into ChatGPT.** Open the file, copy everything and paste it into the chat. The paste is held, and the safer version has all nine replaced.
+3. **Make a copy you can share.** On the Documents page, open the file, press **Suggest secrets**, approve them and save. Then press **Safe copy**. That file is safe to upload to ChatGPT or email.
+4. **Read the real values.** Press **Protected window**, enter your name and `reveal-demo`, and hold a hidden value.
+5. **Try to screenshot it.** The window is black.
+6. **See who looked.** Refresh the Documents page to see the reveal log.
 
 <details>
 <summary><b>Use the live services</b></summary>
@@ -215,12 +220,12 @@ tests/       Unit, API, end-to-end and accuracy tests
 
 ## Limits
 
-Incognitiaa lowers the risk of a leak but cannot remove it. It does not check typed text or uploaded files, and rules can miss vaguely worded secrets. The protected window needs Windows, and cannot stop a phone camera. Saved documents are not encrypted yet. The demo keys stand in for real sign-in.
+Incognitiaa lowers the risk of a leak but cannot remove it. It does not check typed text. PDFs, spreadsheets and other files it cannot read are held for you to check yourself, and images are not checked. Files added from Google Drive or another cloud service are not seen. A safe copy is plain text, so formatting is lost. Rules can miss vaguely worded secrets. The protected window needs Windows, and cannot stop a phone camera. Saved documents are not encrypted yet. The demo keys stand in for real sign-in.
 
 ## What's next
 
 - Company sign-in and roles
-- Checks for typed text and uploaded files
+- Checks for typed text, PDFs and spreadsheets
 - More AI tools and more languages
 - Detection rules that each company can tune
 
