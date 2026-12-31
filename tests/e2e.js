@@ -323,7 +323,7 @@ async function main() {
     await got(page, "File: project-handover (safe copy).txt");
     await got(page, "Buy milk"); // the harmless file goes through unchanged
     assert.ok(!/sk-test|Monsoon|priya|Acme/.test(await page.js("messages.innerText")));
-    assert.match(await page.toast(), /not the file/);
+    await until("file toast", async () => /not the file/.test(await page.toast()));
   });
 
   await check("harmless files go straight in, unreadable ones are held, and a drop is checked", async () => {

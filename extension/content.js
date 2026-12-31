@@ -144,8 +144,11 @@
     return { host, root };
   }
 
+  let lastToast;
   function toast(text, bad, extra) {
+    lastToast?.remove();
     const { host, root } = mount();
+    lastToast = host;
     root.append(el("div", { className: `toast ${bad ? "bad" : ""}`, role: "status" }, el("span", { textContent: text }), extra));
     setTimeout(() => host.remove(), extra ? 30000 : 6000);
     return host;
@@ -249,6 +252,9 @@
 
     if (!MAIL) send({ kind: "risk", domain }).then((r) => {
       if (!r) return (tool.textContent = "This tool: ? Unknown. The server could not be reached. Your text is still protected here.");
+      // What Tavily really found comes first. Only the verdict on it may be a sample.
+      const live = r.quote && el("p", { className: "tool" }, el("span", { className: "sim live", textContent: "Live" }), `Found by Tavily: “${r.quote}”`);
+      if (live) tool.before(live);
       tool.replaceChildren(r.simulated ? el("span", { className: "sim", textContent: "Simulated" }) : "", `This tool: ${VERDICTS[r.verdict] || VERDICTS.unknown}. ${r.reason} `);
       if (r.source_url?.startsWith("https://")) tool.append(el("a", { href: r.source_url, target: "_blank", rel: "noreferrer", textContent: `Official source: ${new URL(r.source_url).hostname}` }));
       if (r.checked_at) tool.append(` Checked ${r.checked_at}.`);
@@ -264,7 +270,7 @@
     h2 { font-size: 23px; line-height: 1.25; font-weight: 600; margin: 12px 0 4px; } h3 { font-size: 16px; font-weight: 600; margin: 16px 0 6px; } p { margin: 6px 0; }
     pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 12px 14px; max-height: 150px; overflow: auto; background: #faf8f3; border: 1px solid #e4e0d6; border-radius: 14px; }
     .level, .sim { display: inline-block; border: 1px solid; border-radius: 999px; padding: 1px 12px; font-weight: 600; } .sim { margin-right: 8px; }
-    .high { color: #8f1d14; background: #fde8e6; } .medium, .sim { color: #6f4a00; background: #fdf0d5; } .low { color: #1f5a3a; background: #e4f2e9; }
+    .high { color: #8f1d14; background: #fde8e6; } .medium, .sim { color: #6f4a00; background: #fdf0d5; } .low, .live { color: #1f5a3a; background: #e4f2e9; }
     .tool { margin-top: 14px; } a, summary { color: #3d35b0; } summary { cursor: pointer; font-weight: 600; padding: 4px 0; } details { margin-top: 8px; }
     button { font: inherit; font-weight: 600; min-height: 42px; padding: 8px 18px; border-radius: 999px; border: 1px solid #8d887d; background: #fff; color: #2b2926; cursor: pointer; }
     button:hover { background: #ebe8e0; } button.main { background: #34312d; border-color: #34312d; color: #fff; } button.main:hover { background: #000; } button:disabled { opacity: .6; }
