@@ -6,7 +6,7 @@ const types = (text, options) => scan(text, options).findings.map((f) => f.type)
 
 // Every value below is made up. Card numbers are the public test numbers.
 const CATCHES = {
-  api_key: ["sk-test1234567890abcdef", "tvly-dev-abc123def456ghi", "ghp_abcdefghij1234567890", "AKIAIOSFODNN7EXAMPLE", "xoxb-fake-1234567890",
+  api_key: ["sk-test1234567890abcdef", "tvly-dev-abc123def456ghi", "ghp_abcdefghij1234567890", "AKIAIOSFODNN7EXAMPLE", "xoxb-fake-1234567890", "hi my api key is gh_aaaa", "API key: abc12345", "api_key = 'abcdefgh'",
     "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJmYWtlIn0.c2lnbmF0dXJl", "-----BEGIN RSA PRIVATE KEY-----\nMIIfake\n-----END RSA PRIVATE KEY-----"],
   password: ["password: Winter2026!", "pwd=hunter22", "passphrase 'four purple geese'", 'DB_PASSWORD="blue horse battery"', '{"password": "abcd1234"}',
     "the password for the staging server is Tr0ub4dor", "secret = x9Kq77Lm", "postgres://app:s3cretpw@db.example/x"],
@@ -27,7 +27,7 @@ for (const [type, samples] of Object.entries(CATCHES)) {
 test("harmless text passes untouched", () => {
   for (const s of ["Fix my for loop", "password is required", "Reset your password: optional", "const token = getToken()",
     "password = os.environ['DB']", "The secret is patience", "max_token: 2000", "Order 1234567890123 shipped", "version 10.2.1.4",
-    "Meet at 10:30 on 12-01-2027", "replace with $1", "npm i typescript@5.6.2", "the password 'field' label", "risk-assessment-framework-2027", "acmestic design", "", "[CLIENT_1] and [AMOUNT_1]"]) {
+    "Meet at 10:30 on 12-01-2027", "replace with $1", "my api key is invalid", "the api key is not working", "api_key=API_KEY", "apiKey: string", "api_key = os.environ['KEY1']", "the api key is read-only", "npm i typescript@5.6.2", "the password 'field' label", "risk-assessment-framework-2027", "acmestic design", "", "[CLIENT_1] and [AMOUNT_1]"]) {
     const r = scan(s);
     assert.strictEqual(r.severity, null, s);
     assert.strictEqual(r.safe, s);

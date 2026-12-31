@@ -69,6 +69,21 @@
     return spans;
   }
 
+  // "my api key is ..." catches keys whose format we do not know.
+  const NAMED_KEY = /(?<![A-Za-z])(?:api|access|secret|private)[\s_-]?key["']?\s{0,5}(is\s|[:=])\s{0,5}("[^"\n]{4,200}"|'[^'\n]{4,200}'|\S{4,200})/gi;
+  function namedKeys(text) {
+    const spans = [];
+    for (const [whole, joiner, raw, index] of [...text.matchAll(NAMED_KEY)].map((m) => [...m, m.index])) {
+      const quoted = /^["']/.test(raw) && raw.endsWith(raw[0]);
+      const value = quoted ? raw.slice(1, -1) : raw.replace(/["',;.)\]}]+$/, "");
+      if (value.length < 4 || value.includes(USED) || NOT_A_VALUE.test(value) || (!quoted && CODE_LOOKUP.test(value))) continue;
+      if (!/\d/.test(value) && !(quoted && !/\s/.test(value)) && !(/\s/.test(joiner) && value.includes("_"))) continue; // "api key is invalid"
+      const start = index + whole.length - raw.length + (quoted ? 1 : 0);
+      spans.push([start, start + value.length]);
+    }
+    return spans;
+  }
+
   function passwords(text) {
     const spans = [];
     for (const m of text.matchAll(PASSWORD)) {
@@ -141,6 +156,7 @@
     const { clients, projects } = { ...DEFAULTS, ...options };
     const rules = [
       ["api_key", (t) => every(t, KEY_RULES)],
+      ["api_key", namedKeys],
       ["password", passwords],
       ["payment", cards],
       ["national_id", ids],
