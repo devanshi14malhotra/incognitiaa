@@ -1,0 +1,10 @@
+.env
+backend/.env
+.env.*
+!backend/.env.example
+*.db
+node_modules/
+__pycache__/
+.venv/
+.pytest_cache/
+docs/design-reference.png
