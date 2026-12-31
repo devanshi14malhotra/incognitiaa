@@ -119,7 +119,7 @@ We tested the detector on 76 made-up texts, half of them harmless, including del
 
 These are texts we wrote ourselves, and we improved some rules after a first run of 83% and 79%. The full breakdown, including every miss, is on the Settings page.
 
-The project also has 19 detector tests, 61 backend and viewer tests and 18 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
+The project also has 19 detector tests, 62 backend and viewer tests and 18 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
 
 ## Tech stack
 
@@ -164,6 +164,16 @@ Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**
 
 On the Documents page, press **Protected window** next to a document. Use the key `reveal-demo` to reveal values. Take a screenshot to see it go black.
 
+## Try it with a real document
+
+[samples/project-handover.docx](samples/project-handover.docx) is a Word file with nine made-up secrets.
+
+1. **Paste it into ChatGPT.** Open the file, copy everything and paste it into the chat. The paste is held, and the safer version has all nine replaced.
+2. **Make a copy you can share.** On the Documents page, open the file, press **Suggest secrets**, approve them and save. Then press **Safe copy**. That file is safe to upload to ChatGPT or email.
+3. **Read the real values.** Press **Protected window**, enter your name and `reveal-demo`, and hold a hidden value.
+4. **Try to screenshot it.** The window is black.
+5. **See who looked.** Refresh the Documents page to see the reveal log.
+
 <details>
 <summary><b>Use the live services</b></summary>
 
@@ -199,6 +209,7 @@ extension/   Chrome extension: detection, warning, popup, options
 backend/     API, AI and search, storage
   static/    Dashboard, practice chat, documents, viewer
 viewer/      Protected window that goes black in screenshots
+samples/     A made-up Word file to try
 tests/       Unit, API, end-to-end and accuracy tests
 ```
 
