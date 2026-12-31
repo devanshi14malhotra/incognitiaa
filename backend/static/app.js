@@ -10,9 +10,9 @@ function el(tag, props = {}, ...children) {
 
 const TYPES = { api_key: "API key", password: "Password", payment: "Card number", national_id: "Government ID", client: "Client name",
   project: "Project name", email: "Email address", phone: "Phone number", amount: "Money amount" };
-const TOOLS = { "chatgpt.com": "ChatGPT", "claude.ai": "Claude", "gemini.google.com": "Gemini", localhost: "Practice page" };
+const TOOLS = { "chatgpt.com": "ChatGPT", "claude.ai": "Claude", "gemini.google.com": "Gemini", "mail.google.com": "Gmail", localhost: "Practice page" };
 const NEEDS = { writing: "Writing", coding: "Coding", translation: "Translation", analysis: "Analysis", other: "Something else", none: "Not given" };
-const ACTIONS = { masked: "Used the safer version", cancelled: "Did not paste", original: "Pasted the original" };
+const ACTIONS = { masked: "Used the safer version", cancelled: "Did not share it", original: "Shared the original" };
 const LEVELS = { high: "▲ High", medium: "◆ Medium", low: "● Low" };
 const level = (s) => el("span", { className: `pill ${s}` }, LEVELS[s]);
 const simulated = () => el("span", { className: "pill medium" }, "Simulated");

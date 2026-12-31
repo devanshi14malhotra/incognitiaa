@@ -8,7 +8,7 @@ async function services() {
 }
 async function start() {
   const u = await services();
-  $("tools").replaceChildren(...Object.entries(TOOLS).filter(([d]) => d !== "localhost").map(([domain, name]) => {
+  $("tools").replaceChildren(...Object.entries(TOOLS).filter(([d]) => d !== "localhost" && d !== "mail.google.com").map(([domain, name]) => {
     const out = el("div", { ariaLive: "polite" }), button = el("button", { className: "btn light", ariaLabel: `Check ${name}` }, "Check again");
     onPress(button, out, async () => {
       if (u.tavily === "live" && !confirm(`Use one Tavily search to check ${name}?`)) return;

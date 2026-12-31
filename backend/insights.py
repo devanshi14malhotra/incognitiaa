@@ -5,7 +5,7 @@ from typing import Literal
 
 from db import connect
 
-Domain = Literal["chatgpt.com", "claude.ai", "gemini.google.com", "localhost"]
+Domain = Literal["chatgpt.com", "claude.ai", "gemini.google.com", "mail.google.com", "localhost"]
 Reason = Literal["writing", "coding", "translation", "analysis", "other", "none"]
 Team = Literal["Sales", "Engineering", "HR", "Finance"]
 MIN_TEAM = 3  # smaller groups could point at one person

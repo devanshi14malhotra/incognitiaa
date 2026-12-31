@@ -12,6 +12,15 @@ $("send").onsubmit = (e) => {
   $("messages").append(el("p", { className: "me" }, text), el("p", {}, "Practice reply: a real AI tool would now have the text above."));
   $("box").value = "";
 };
+async function receive(files) { // shows what a real site would have been given
+  for (const f of files) {
+    const text = f.type.startsWith("text/") ? (await f.text()).slice(0, 1500) : "(The original file. Its words are not shown here.)";
+    $("messages").append(el("p", { className: "me" }, `File: ${f.name}\n\n${text}`), el("p", {}, "Practice reply: a real site would now have this file."));
+  }
+}
+$("attach").onchange = async () => { await receive([...$("attach").files]); $("attach").value = ""; };
+$("send").ondragover = (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); };
+$("send").ondrop = (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); receive([...e.dataTransfer.files]); } };
 const check = () => {
   const on = document.documentElement.dataset.incognitiaa;
   $("ext").textContent = on === "on" ? "✓ Extension is on" : on === "off" ? "⚠ Extension is switched off" : "⚠ Extension not found";

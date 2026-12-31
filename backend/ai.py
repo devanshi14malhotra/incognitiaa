@@ -24,6 +24,7 @@ VENDORS = {
     "chatgpt.com": ["openai.com"],
     "claude.ai": ["anthropic.com", "claude.com"],
     "gemini.google.com": ["support.google.com", "policies.google.com"],
+    "mail.google.com": [],
     "localhost": [],
 }
 KEY_ISSUERS = {
@@ -170,7 +171,7 @@ def tool_risk(domain, refresh=False):
     if domain in [d.strip() for d in os.getenv("APPROVED_DOMAINS", "").split(",")]:
         return out | {"verdict": "approved", "reason": "This tool is on your company's approved list."}
     if not VENDORS[domain]:
-        return out | {"reason": "This is the practice page, not a real AI tool."}
+        return out | {"reason": "This is the practice page, not a real AI tool." if domain == "localhost" else "This is not an AI tool."}
     sample = {"verdict": "caution", "simulated": True}
     if mode("TAVILY") == "mock":
         return out | sample | {"reason": "Sample answer, not a judgement about this tool. Read its official policy.",
