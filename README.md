@@ -220,6 +220,6 @@ Incognitiaa lowers the risk of a leak but cannot remove it. It does not check ty
 
 <div align="center">
 
-Built by [devanshi14malhotra](https://github.com/devanshi14malhotra) for Hack the New Year 2027
+Built by [Devanshi Malhotra](https://github.com/devanshi14malhotra) and [Charushi](https://github.com/Charushi06) for Hack the New Year 2027
 
 </div>
