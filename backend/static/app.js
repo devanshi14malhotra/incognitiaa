@@ -141,9 +141,11 @@ function keyHelp() {
   onPress(button, out, async () => {
     const r = await api(`/remediation?issuer=${pick.value}`);
     if (!r.available) return out.replaceChildren(el("p", {}, "Official steps are unavailable right now."));
-    out.replaceChildren(r.simulated ? simulated() : "", el("ol", {}, r.steps.map((s) => el("li", {}, s))), sourceLink(r.source_url) || "");
+    out.replaceChildren(found(r), r.simulated ? simulated() : "", el("ol", {}, r.steps.map((s) => el("li", {}, s))), sourceLink(r.source_url) || "");
   });
   return el("details", {}, el("summary", {}, "Find the official steps to cancel this key"), el("div", { className: "row left" }, pick, button), out);
 }
 
+// The sentence Tavily found, as written on the official page.
+const found = (r) => (r.quote ? el("p", {}, el("span", { className: "pill good" }, "Live"), ` Found by Tavily: “${r.quote}”`) : "");
 const sourceLink = (url) => (url && url.startsWith("https://") ? el("a", { href: url, target: "_blank", rel: "noreferrer" }, `Official source: ${new URL(url).hostname}`) : null);

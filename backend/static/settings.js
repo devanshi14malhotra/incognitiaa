@@ -13,7 +13,7 @@ async function start() {
     onPress(button, out, async () => {
       if (u.tavily === "live" && !confirm(`Use one Tavily search to check ${name}?`)) return;
       const r = await api("/tool-risk/refresh", { method: "POST", body: { domain } });
-      out.replaceChildren(el("p", {}, r.simulated ? simulated() : "", ` ${r.verdict[0].toUpperCase() + r.verdict.slice(1)}. ${r.reason} `, r.checked_at ? `Checked ${r.checked_at}. ` : "", sourceLink(r.source_url) || ""));
+      out.replaceChildren(found(r), el("p", {}, r.simulated ? simulated() : "", ` ${r.verdict[0].toUpperCase() + r.verdict.slice(1)}. ${r.reason} `, r.checked_at ? `Checked ${r.checked_at}. ` : "", sourceLink(r.source_url) || ""));
       services();
     });
     return el("div", { className: "fake" }, el("div", { className: "row" }, el("strong", {}, name), button), out);

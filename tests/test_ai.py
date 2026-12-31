@@ -69,6 +69,14 @@ def test_live_search_is_basic_counted_and_cached(tavily):
     assert ai.usage()["used"] == 2
 
 
+def test_shows_the_sentence_tavily_found_and_skips_forums(tavily):
+    tavily.fake.results = [{"url": "https://community.openai.com/t/1", "content": "By default we train on it all, says a stranger."},
+                           {"url": PAGE, "content": "# Privacy\n\nWelcome to this page about our privacy work. By default, we do not use business data to train models."}]
+    risk = ai.tool_risk("chatgpt.com")
+    assert risk["quote"] == "By default, we do not use business data to train models." and risk["source_url"] == PAGE
+    assert ai.quote([{"url": PAGE, "content": "<b>train</b> by default improve our models for everyone here."}], ("train",)) == ("", "")
+
+
 def test_cap_stops_calls(tavily, monkeypatch):
     monkeypatch.setenv("TAVILY_MAX_CALLS", "1")
     ai.tool_risk("chatgpt.com")

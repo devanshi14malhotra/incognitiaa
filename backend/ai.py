@@ -124,7 +124,22 @@ def count_call():
 def official(url, domains):
     parsed = urlparse(url)
     host = parsed.hostname or ""
+    if host.startswith("community."):  # a forum: anyone can post there
+        return False
     return parsed.scheme == "https" and any(host == d or host.endswith("." + d) for d in domains)
+
+
+def quote(found, words):
+    """The sentence Tavily found that says most about the question, copied as it is. Returns (page, sentence)."""
+    best = (0, "", "")
+    for page in found:
+        text = re.sub(r"\(opens in a new window\)|[\u200b\u2060]", "", page["content"])
+        for line in re.split(r"\n+|(?<=[.!?])\s+|(?<=[.!?][\"”])\s+|\[\.\.\.\]", text):
+            line = " ".join(re.sub(r"^[\s#*>-]+|\*\*", "", line).split())
+            score = sum(w in line.lower() for w in words)
+            if score > best[0] and 40 <= len(line) <= 240 and re.search(r"[.!][\"”]?$", line) and not re.search(r"[<>\[\]|]|&\w+;", line):
+                best = (score, page["url"], line)
+    return best[1:]
 
 
 def evidence(name, query, domains, refresh=False):
@@ -132,6 +147,7 @@ def evidence(name, query, domains, refresh=False):
     with _searching:
         data, checked = cached(name)
         if data and not refresh:
+            data["evidence"] = [r for r in data["evidence"] if official(r["url"], domains)]
             return data, checked
         if (name in _failed and not refresh) or not os.getenv("TAVILY_API_KEY"):
             raise RuntimeError("lookup unavailable")
@@ -167,7 +183,7 @@ def ask(schema, task, content):
 
 def tool_risk(domain, refresh=False):
     out = {"verdict": "unknown", "reason": "No reliable policy evidence was found.", "source_url": "",
-           "checked_at": "", "simulated": False}
+           "checked_at": "", "simulated": False, "quote": ""}
     if domain in [d.strip() for d in os.getenv("APPROVED_DOMAINS", "").split(",")]:
         return out | {"verdict": "approved", "reason": "This tool is on your company's approved list."}
     if not VENDORS[domain]:
@@ -182,9 +198,9 @@ def tool_risk(domain, refresh=False):
         found = data["evidence"]
         if not found:
             return out
+        page, out["quote"] = quote(found, ("train", "by default", "improve", "not use", "opt out", "turn off"))
         if mode("NEBIUS") == "mock":
-            return out | sample | {"reason": "Sample verdict. The source link is real and was found by Tavily.",
-                                   "source_url": found[0]["url"]}
+            return out | sample | {"reason": "This verdict is a sample.", "source_url": page or found[0]["url"]}
         if "answer" not in data:
             answer = ask(Verdict, "Judge the risk of pasting company data into this AI tool, using only the evidence. "
                                   "Give one plain sentence as the reason and copy source_url from the evidence. "
@@ -270,8 +286,9 @@ def remediation(issuer):
     try:
         data, checked = evidence(f"key:{issuer}", f"how to revoke and replace a leaked {issuer} API key", KEY_ISSUERS[issuer])
         found = data["evidence"]
+        page, words = quote(found, ("revoke", "delete", "compromised", "exposed", "leaked", "replace", "key"))
         if mode("NEBIUS") == "mock" and found:
-            return sample | {"source_url": found[0]["url"], "checked_at": checked}
+            return sample | {"source_url": page or found[0]["url"], "checked_at": checked, "quote": words}
         if "answer" not in data:
             answer = ask(Steps, "List the official steps to cancel and replace a leaked API key, using only the "
                                 "evidence. Copy source_url from the evidence.", {"key": issuer, "evidence": found})
@@ -279,7 +296,7 @@ def remediation(issuer):
                 raise ValueError("source not in evidence")
             data["answer"] = answer.model_dump()
             save(f"key:{issuer}", data, checked)
-        return {"available": True, "simulated": False, "checked_at": checked} | data["answer"]
+        return {"available": True, "simulated": False, "checked_at": checked, "quote": words} | data["answer"]
     except Exception as error:
         log("remediation", error)
         return {"available": False, "simulated": False, "checked_at": "", "source_url": "", "steps": []}
