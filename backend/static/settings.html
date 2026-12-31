@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · Incognitiaa</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script defer src="/static/app.js"></script>
+<script defer src="/static/settings.js"></script>
+</head>
+<body data-page="settings">
+<a class="skip" href="#main">Skip to content</a>
+<nav id="side" aria-label="Main"></nav>
+<main id="main">
+<header class="top"><h1>Settings</h1></header>
+<div class="content">
+<noscript><p class="card">This page needs JavaScript.</p></noscript>
+<div class="grid two">
+<section class="card" data-admin hidden><h2>Services</h2><div id="services"></div></section>
+<section class="card" data-admin hidden><h2>AI tool checks</h2><p class="muted">Results are saved until you check again. A live check uses one Tavily search.</p><div id="tools"></div></section>
+<section class="card" data-admin hidden><h2>Sample alerts</h2><p class="muted">Twelve made-up alerts for demos. They are marked "Sample" everywhere.</p>
+<div class="row left"><button class="btn" id="add">Add sample alerts</button><button class="btn light" id="remove">Remove sample alerts</button></div><p id="sampled" role="status"></p></section>
+<section class="card" data-admin hidden><h2>Admin session</h2><p class="muted">The key stays in this tab only. Demo keys are not real security.</p><button class="btn light" id="out">Sign out</button></section>
+</div>
+<section class="card"><h2>Detector accuracy</h2><div id="accuracy"><p class="muted">Loading the report…</p></div></section>
+</div>
+</main>
+</body>
+</html>

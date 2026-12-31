@@ -1,24 +1,117 @@
-import sys
-from pathlib import Path
+import pytest
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "backend"))
-from fastapi.testclient import TestClient
-from main import app
-
-client = TestClient(app)
-H = {"x-key": "demo-key"}
+USER, ADMIN, REVEAL = {"x-key": "demo-key"}, {"x-admin-key": "test-admin"}, {"x-reveal-key": "test-reveal"}
+ALERT = {"type": "client", "domain": "chatgpt.com", "severity": "high", "action": "masked",
+         "reason_code": "writing", "team": "Sales"}
 
 
-def test_document_is_masked():
-    text = client.get("/documents/budget", headers=H).json()["text"]
-    assert "*****" in text and "50 lakh" not in text
+def post_alert(client, **changes):
+    return client.post("/alerts", json=ALERT | changes, headers=USER)
 
 
-def test_alert_rejects_text():
-    body = {"type": "amount", "domain": "localhost", "severity": "low", "action": "masked", "text": "secret"}
-    assert client.post("/alerts", json=body, headers=H).status_code == 422
+def test_alert_round_trip_and_status(client):
+    alert_id = post_alert(client).json()["id"]
+    row = client.get("/alerts", headers=ADMIN).json()[0]
+    assert {k: row[k] for k in ALERT} == ALERT and row["status"] == "open" and row["created_at"]
+    assert client.patch(f"/alerts/{alert_id}", json={"status": "done"}, headers=ADMIN).status_code == 200
+    assert client.get("/alerts", headers=ADMIN).json()[0]["status"] == "done"
+    assert client.patch("/alerts/999", json={"status": "done"}, headers=ADMIN).status_code == 404
 
 
-def test_tool_check_is_simulated_by_default():
-    r = client.get("/tool-risk?domain=chatgpt.com", headers=H).json()
-    assert r["simulated"] is True
+@pytest.mark.parametrize("change", [{"text": "private words"}, {"team": "Priya"}, {"type": "private words"},
+                                    {"domain": "evil.example"}, {"reason_code": "private words"}])
+def test_alert_rejects_anything_outside_the_lists(client, change):
+    reply = post_alert(client, **change)
+    assert reply.status_code == 422
+    assert "private words" not in reply.text and "Priya" not in reply.text
+    assert client.get("/alerts", headers=ADMIN).json() == []
+
+
+@pytest.mark.parametrize("method,path", [
+    ("get", "/alerts"), ("get", "/insights"), ("get", "/usage"), ("get", "/reveals"), ("post", "/samples"),
+    ("delete", "/samples"), ("post", "/documents"), ("post", "/documents/suggest-tags"), ("post", "/insights/brief"),
+    ("get", "/remediation?issuer=aws"), ("post", "/tool-risk/refresh"), ("get", "/documents"), ("get", "/documents/1"),
+    ("get", "/tool-risk?domain=claude.ai"), ("post", "/alerts"), ("post", "/check-masked"), ("post", "/documents/1/reveal/1")])
+def test_every_private_route_needs_the_right_key(client, method, path):
+    for headers in ({}, {"x-key": "no", "x-admin-key": "no", "x-reveal-key": "no"}):
+        assert getattr(client, method)(path, headers=headers).status_code == 401
+
+
+def test_the_demo_key_is_not_an_admin_or_reveal_key(client):
+    assert client.get("/alerts", headers={"x-key": "demo-key", "x-admin-key": "demo-key"}).status_code == 401
+    assert client.post("/documents/1/reveal/1", json={"viewer_name": "Test"}, headers=USER | ADMIN).status_code == 401
+
+
+def test_insights_hide_small_teams_and_count_needs(client):
+    for _ in range(3):
+        post_alert(client)
+    post_alert(client, team="HR", reason_code="none", severity="low", action="original")
+    post_alert(client, team="HR", reason_code="coding", severity="low")
+    data = client.get("/insights", headers=ADMIN).json()
+    assert data["by_team"] == {"Sales": 3}
+    assert data["unmet_needs"] == {"writing": 3, "coding": 1}
+    assert data["needs_action"] == 4 and data["total"] == data["today"] == 5
+    assert len(data["trend"]) == 7
+
+
+def test_samples_are_labelled_added_once_and_removable(client):
+    post_alert(client)
+    assert client.post("/samples", headers=ADMIN).json()["added"] == 12
+    assert client.post("/samples", headers=ADMIN).json()["added"] == 0
+    assert client.delete("/samples", headers=ADMIN).json()["removed"] == 12
+    assert [a["sample"] for a in client.get("/alerts", headers=ADMIN).json()] == [0]
+
+
+def test_document_is_masked_and_reveal_is_logged(client):
+    doc = client.get("/documents/1", headers=USER)
+    assert "*****" in doc.json()["masked_text"] and doc.json()["field_ids"] == [1, 2, 3]
+    for secret in ("Acme", "50 lakh", "priya"):
+        assert secret not in doc.text
+    shown = client.post("/documents/1/reveal/2", json={"viewer_name": "Test Viewer"}, headers=REVEAL).json()
+    assert shown == {"value": "₹50 lakh", "seconds": 5}
+    log = client.get("/reveals", headers=ADMIN)
+    assert log.json()[0]["viewer_name"] == "Test Viewer" and log.json()[0]["field"] == 2 and "50 lakh" not in log.text
+    for bad in (0, 4, -1):
+        assert client.post(f"/documents/1/reveal/{bad}", json={"viewer_name": "Test"}, headers=REVEAL).status_code == 404
+    assert client.post("/documents/1/reveal/1", json={"viewer_name": " "}, headers=REVEAL).status_code == 422
+    assert len(client.get("/reveals", headers=ADMIN).json()) == 1
+
+
+BROKEN = ['<secret type="amount">₹5', '₹5</secret>', '<secret>₹5</secret>', '<secret type="salary">₹5</secret>',
+          '<secret type="amount">a <secret type="client">b</secret></secret>', '<SECRET type="amount">₹5</SECRET>',
+          '<secret type="amount"></secret>', '< secret type="amount">₹5</ secret>', 'x </secret', "<secret type='amount'>₹5</secret>"]
+
+
+@pytest.mark.parametrize("text", BROKEN)
+def test_broken_tags_withhold_the_whole_document(client, text):
+    assert client.post("/documents", json={"name": "Bad", "tagged_text": text}, headers=ADMIN).status_code == 422
+    from db import connect
+    with connect() as con:  # as if it had been damaged after saving
+        n = con.execute("INSERT INTO documents(name, tagged_text) VALUES('Bad', ?)", ("Hello " + text,)).lastrowid
+    for reply in (client.get(f"/documents/{n}", headers=USER),
+                  client.post(f"/documents/{n}/reveal/1", json={"viewer_name": "Test"}, headers=REVEAL)):
+        assert reply.status_code == 409 and "₹5" not in reply.text and "Hello" not in reply.text
+
+
+def test_suggest_then_save_then_view(client):
+    text = "🙂 Globex pays ₹20 lakh to Project Teal. Mail sam@globex.example"
+    reply = client.post("/documents/suggest-tags", json={"text": text}, headers=ADMIN).json()
+    assert reply["simulated"] and [(s["type"], text[s["start"]:s["end"]]) for s in reply["spans"]] == [
+        ("client", "Globex"), ("amount", "₹20 lakh"), ("project", "Project Teal"), ("email", "sam@globex.example")]
+    tagged = '<secret type="client">Globex</secret> & <b>friends</b>'
+    n = client.post("/documents", json={"name": "Deal", "tagged_text": tagged}, headers=ADMIN).json()["id"]
+    assert client.get(f"/documents/{n}", headers=USER).json()["masked_text"] == "***** & <b>friends</b>"
+
+
+def test_pages_load_with_safe_headers(client):
+    for path in ("/dashboard", "/alerts-page", "/documents-page", "/practice", "/settings", "/viewer", "/"):
+        reply = client.get(path)
+        assert reply.status_code == 200 and "script-src" not in reply.headers["content-security-policy"]
+        assert "<script>" not in reply.text and "style=" not in reply.text, path  # the policy blocks inline code
+    assert client.get("/health", headers={"host": "evil.example"}).status_code == 400
+
+
+def test_check_masked_limit(client):
+    assert client.post("/check-masked", json={"masked_text": "[CLIENT_1]"}, headers=USER).json() == {
+        "available": True, "misses": [], "simulated": True}
+    assert client.post("/check-masked", json={"masked_text": "a" * 4001}, headers=USER).status_code == 422
