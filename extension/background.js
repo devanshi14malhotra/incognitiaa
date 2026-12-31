@@ -1,23 +1,45 @@
-const API = "http://localhost:8000";
-const KEY = "demo-key"; // must match DEMO_KEY in backend/.env
+// The only part of the extension that uses the network. Every request is written to a
+// log the user can read in the popup. The log lives in memory and goes when Chrome closes.
+importScripts("settings.js");
 
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  const routes = {
-    risk: () => fetch(`${API}/tool-risk?domain=${encodeURIComponent(msg.domain)}`, { headers: { "x-key": KEY } }),
-    alert: () => post("/alerts", msg.body),
-    check: () => post("/check-masked", { masked_text: msg.text }),
-  };
-  routes[msg.kind]()
-    .then((r) => (r.ok ? r.json() : null))
-    .then(reply)
-    .catch(() => reply(null));
+const ROUTES = {
+  risk: (m) => ["GET", `/tool-risk?domain=${encodeURIComponent(m.domain)}`],
+  check: (m) => ["POST", "/check-masked", { masked_text: m.text }],
+  alert: (m) => ["POST", "/alerts", m.body],
+};
+
+let writing = Promise.resolve();
+function log(entry) { // one at a time, so entries are never lost
+  writing = writing.then(async () => {
+    const { sent = [] } = await chrome.storage.session.get("sent");
+    const at = sent.findIndex((e) => e.id === entry.id);
+    if (at >= 0) sent[at] = entry; else sent.unshift(entry);
+    await chrome.storage.session.set({ sent: sent.slice(0, 50) });
+  }).catch(() => {});
+  return writing;
+}
+
+async function send(msg) {
+  const { backend, demoKey, team } = await incognitiaaSettings.load();
+  if (msg.kind === "alert") msg.body.team = team;
+  const [method, path, body] = ROUTES[msg.kind](msg);
+  const entry = { id: crypto.randomUUID(), at: Date.now(), method, url: backend + path, body: body ? JSON.stringify(body) : "", result: "Sending" };
+  await log(entry);
+  try {
+    const reply = await fetch(entry.url, {
+      method, body: entry.body || undefined, signal: AbortSignal.timeout(65000),
+      headers: { "x-key": demoKey, ...(body && { "content-type": "application/json" }) },
+    });
+    await log({ ...entry, result: reply.ok ? "Delivered" : `Refused (${reply.status})` });
+    return reply.ok ? await reply.json() : null;
+  } catch {
+    await log({ ...entry, result: "Failed, server not reached" });
+    return null;
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || !Object.hasOwn(ROUTES, msg?.kind)) return;
+  send(msg).then(reply, () => reply(null));
   return true;
 });
-
-function post(path, body) {
-  return fetch(API + path, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-key": KEY },
-    body: JSON.stringify(body),
-  });
-}

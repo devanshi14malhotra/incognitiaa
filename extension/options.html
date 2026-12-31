@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Incognitiaa options</title><link rel="stylesheet" href="ui.css"></head>
+<body class="options">
+<h1>Incognitiaa options</h1>
+<form class="card" id="form">
+<label for="backend">Server address</label><input id="backend" required placeholder="http://localhost:8000"><p class="muted">Must be on this computer, for example http://localhost:8000</p>
+<label for="demoKey">Demo key</label><input id="demoKey" type="password" required autocomplete="off">
+<label for="team">Team</label><select id="team"><option>Sales</option><option>Engineering</option><option>HR</option><option>Finance</option></select>
+<label for="clients">Client names to protect, one per line</label><textarea id="clients" rows="4"></textarea>
+<label for="projects">Project names to protect, one per line</label><textarea id="projects" rows="3"></textarea>
+<p class="muted">Names stay on this device.</p>
+<button class="main">Save</button> <button type="button" id="test">Test connection</button>
+<p id="said" role="status"></p>
+</form>
+<script src="settings.js"></script><script src="options.js"></script>
+</body>
+</html>
