@@ -205,6 +205,22 @@ async function main() {
     });
   }
 
+  await check("a key inside a long prompt is caught every time", async () => {
+    const p = await Page.open("https://chatgpt.com/", "<!doctype html><title>Stand-in</title><div id=box contenteditable=true><p><br></p></div>");
+    const prompt = "Build a web app with React and FastAPI. Here's my API key gh_aaaaaaaa. Include a /api/recommend endpoint and a dark-mode UI.";
+    await cdp("Target.activateTarget", { targetId: page.target });
+    await page.js(`navigator.clipboard.writeText(${JSON.stringify(prompt)})`);
+    await cdp("Target.activateTarget", { targetId: p.target });
+    await p.js("box.focus()");
+    for (const n of [1, 2, 3]) {
+      await p.paste();
+      await p.dialog();
+      await p.press("Paste a safer version");
+      await until(`round ${n}`, () => p.js(`box.innerText.split("Here's my API key [API_KEY_1]. Include").length === ${n + 1} && !box.innerText.includes("gh_")`));
+    }
+    await cdp("Target.closeTarget", { targetId: p.target });
+  });
+
   await check("popup lists payloads and can switch checking off", async () => {
     const p = await Page.open(`chrome-extension://${id}/popup.html`);
     await until("list", () => p.js("list.innerText.includes('/check-masked') && list.innerText.includes('[EMAIL_1]')"));
@@ -287,6 +303,22 @@ async function main() {
     await mouse("mouseReleased");
     const log = await admin("/reveals");
     assert.deepStrictEqual([log.length, log[0].viewer_name, log[0].field], [2, "Test Viewer", 2]);
+  });
+
+  await check("an open tab stays protected after the extension is reloaded", async () => {
+    await cdp("Extensions.loadUnpacked", { path: path.join(ROOT, "extension") }); // replaces the running copy
+    const again = await Page.open(`chrome-extension://${id}/options.html`);
+    assert.strictEqual(await again.js("chrome.storage.local.get('backend').then((r) => r.backend)"), BASE); // settings survive
+    await sleep(500);
+    await cdp("Target.activateTarget", { targetId: page.target });
+    const before = (await admin("/alerts")).length;
+    for (const n of [1, 2]) { // twice, without refreshing the page
+      await page.copyThenPaste("Password");
+      await page.dialog();
+      await page.press("Paste a safer version");
+      await until("masked", () => page.js("box.value==='The staging password is [PASSWORD_1]'"));
+      await until("alert", async () => (await admin("/alerts")).length === before + n).catch(async (e) => { throw new Error(`${e.message}, round ${n}, toast: ${await page.toast()}`); });
+    }
   });
 
   await check("server down: still masks, says unknown and alert not sent", async () => {

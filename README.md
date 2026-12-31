@@ -118,7 +118,7 @@ We tested the detector on 76 made-up texts, half of them harmless, including del
 
 These are texts we wrote ourselves, and we improved some rules after a first run of 83% and 79%. The full breakdown, including every miss, is on the Settings page.
 
-The project also has 18 detector tests, 55 backend tests and 16 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
+The project also has 19 detector tests, 55 backend tests and 18 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
 
 ## Tech stack
 

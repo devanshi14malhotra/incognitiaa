@@ -1,6 +1,7 @@
 // Holds a paste or drop that looks private and asks what to do. The original text stays in
 // this page's memory only, and is dropped when the dialog closes.
 (() => {
+  globalThis.incognitiaaStop?.(); // never run twice in one page
   const { scan, mainType } = globalThis.incognitiaaDetector;
   const domain = location.hostname;
   let settings = incognitiaaSettings.defaults;
@@ -26,6 +27,7 @@
   }
 
   function intercept(event, data) {
+    if (!chrome.runtime?.id) return globalThis.incognitiaaStop(); // the extension was reloaded: its new copy takes over
     if (!settings.enabled || !event.isTrusted) return;
     const text = textOf(data);
     if (!text) return;
@@ -36,8 +38,10 @@
     event.stopImmediatePropagation();
     warn(text, result, remember(event));
   }
-  addEventListener("paste", (e) => intercept(e, e.clipboardData), true);
-  addEventListener("drop", (e) => intercept(e, e.dataTransfer), true);
+  const onPaste = (e) => intercept(e, e.clipboardData), onDrop = (e) => intercept(e, e.dataTransfer);
+  addEventListener("paste", onPaste, true);
+  addEventListener("drop", onDrop, true);
+  globalThis.incognitiaaStop = () => { close?.(); removeEventListener("paste", onPaste, true); removeEventListener("drop", onDrop, true); };
 
   // Notes where the text was going, so it can be put there after the dialog closes.
   function remember(event) {
@@ -60,7 +64,9 @@
     return document.execCommand("insertText", false, text) && read(box) !== before;
   }
 
-  const send = (msg) => chrome.runtime.sendMessage(msg).catch(() => null); // null when the extension was reloaded
+  async function send(msg) { // null when the server or the extension cannot be reached
+    try { return await chrome.runtime.sendMessage(msg); } catch { return null; }
+  }
 
   function el(tag, props = {}, ...children) {
     const node = Object.assign(document.createElement(tag), props);
