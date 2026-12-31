@@ -2,16 +2,21 @@
   "manifest_version": 3,
   "name": "Incognitiaa",
   "version": "1.0.0",
-  "description": "Catches secrets before they are pasted into AI tools and offers a safer version.",
+  "description": "Catches secrets before they are pasted or uploaded, and offers a safer version.",
   "minimum_chrome_version": "120",
   "permissions": ["storage", "scripting"],
-  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*", "https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*", "https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*", "https://mail.google.com/*"],
   "background": { "service_worker": "background.js" },
   "action": { "default_popup": "popup.html", "default_title": "Incognitiaa" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "content_scripts": [{
-    "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*", "http://localhost/practice*"],
-    "js": ["settings.js", "detector.js", "content.js"],
+    "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*", "https://mail.google.com/*", "http://localhost/practice*"],
+    "js": ["settings.js", "detector.js", "files.js", "content.js"],
     "run_at": "document_start"
+  }, {
+    "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*", "https://mail.google.com/*", "http://localhost/practice*"],
+    "js": ["page.js"],
+    "run_at": "document_start",
+    "world": "MAIN"
   }]
 }

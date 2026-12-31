@@ -1,9 +1,11 @@
-// Holds a paste or drop that looks private and asks what to do. The original text stays in
+// Holds a paste, drop or file that looks private and asks what to do. The original stays in
 // this page's memory only, and is dropped when the dialog closes.
 (() => {
   globalThis.incognitiaaStop?.(); // never run twice in one page
   const { scan, mainType } = globalThis.incognitiaaDetector;
+  const files = globalThis.incognitiaaFiles;
   const domain = location.hostname;
+  const MAIL = domain === "mail.google.com"; // only attachments are checked there, never what you write
   let settings = incognitiaaSettings.defaults;
   let close = null; // closes the open dialog
 
@@ -30,18 +32,76 @@
     if (!chrome.runtime?.id) return globalThis.incognitiaaStop(); // the extension was reloaded: its new copy takes over
     if (!settings.enabled || !event.isTrusted) return;
     const text = textOf(data);
-    if (!text) return;
+    if (!text && data?.files.length) return holdFiles(event, data.files);
+    if (!text || MAIL) return;
     let result;
     try { result = scan(text, settings); } catch { result = null; }
     if (result && !result.severity) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    warn(text, result, remember(event));
+    const place = remember(event);
+    warn({ result, put: (action) => insert(place, action === "masked" ? result.safe : text) });
   }
+
+  // A file is held, read on this device, then handed over, swapped for a safe copy, or dropped.
+  const GAP = "\n\uE001\n"; // keeps files apart, so one value gets one number across all of them
+  function holdFiles(event, list) {
+    const chosen = [...list], target = event.composedPath()[0];
+    if (chosen.every(files.isMedia)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === "input") return; // "change" follows and does the work
+    const { type, clientX, clientY } = event;
+    const give = (ready) => {
+      const data = new DataTransfer(), how = { bubbles: true, cancelable: true, composed: true };
+      ready.forEach((f) => data.items.add(f));
+      if (type === "change") {
+        target.files = data.files;
+        for (const name of ["input", "change"]) target.dispatchEvent(new Event(name, how));
+      } else {
+        const place = target.isConnected ? target : document.body;
+        place.dispatchEvent(type === "drop" ? new DragEvent("drop", { ...how, clientX, clientY, dataTransfer: data }) : new ClipboardEvent("paste", { ...how, clipboardData: data }));
+      }
+      return true;
+    };
+    const cancel = () => {
+      if (type === "change") target.value = ""; // so the same file can be chosen again
+      else if (type === "drop") target.dispatchEvent(new DragEvent("dragleave", { bubbles: true })); // clears "drop here" overlays
+    };
+    checkFiles(chosen, give, cancel);
+  }
+
+  async function checkFiles(chosen, give, cancel) {
+    const read = await Promise.all(chosen.map((f) => (files.isMedia(f) ? undefined : files.read(f))));
+    const words = read.filter((t) => typeof t === "string"), unread = chosen.filter((_f, i) => read[i] === null).map((f) => f.name);
+    let result;
+    try { result = scan(words.join(GAP), settings); } catch { result = null; }
+    const found = result?.severity && (!MAIL || result.severity === "high"); // email often holds names and phone numbers
+    if (result && !found && !unread.length) return give(chosen);
+    const put = (action) => {
+      if (action !== "masked") return give(chosen);
+      const parts = result.safe.split(GAP);
+      return give(chosen.flatMap((f, i) => {
+        if (read[i] === undefined) return [f];
+        if (read[i] === null) return []; // left out, as the dialog says
+        const safe = parts.shift();
+        return safe === read[i] ? [f] : [new File([safe], `${scan(f.name.replace(/\.\w+$/, ""), settings).safe} (safe copy).txt`, { type: "text/plain" })];
+      }));
+    };
+    warn({ result: found ? { ...result, safe: result.safe.replaceAll(GAP, "\n\n") } : null, put, cancel, names: chosen.map((f) => f.name), unread });
+  }
+  const onFile = (e) => {
+    const input = e.composedPath()[0];
+    if (!(input instanceof HTMLInputElement) || input.type !== "file" || !input.files.length) return;
+    if (!chrome.runtime?.id) return globalThis.incognitiaaStop();
+    if (settings.enabled && e.isTrusted) holdFiles(e, input.files);
+  };
   const onPaste = (e) => intercept(e, e.clipboardData), onDrop = (e) => intercept(e, e.dataTransfer);
   addEventListener("paste", onPaste, true);
   addEventListener("drop", onDrop, true);
-  globalThis.incognitiaaStop = () => { close?.(); removeEventListener("paste", onPaste, true); removeEventListener("drop", onDrop, true); };
+  addEventListener("input", onFile, true);
+  addEventListener("change", onFile, true);
+  globalThis.incognitiaaStop = () => { close?.(); removeEventListener("paste", onPaste, true); removeEventListener("drop", onDrop, true); removeEventListener("input", onFile, true); removeEventListener("change", onFile, true); };
 
   // Notes where the text was going, so it can be put there after the dialog closes.
   function remember(event) {
@@ -91,8 +151,8 @@
     return host;
   }
 
-  // `result` is null when the checker itself failed.
-  function warn(original, result, place) {
+  // `result` is null when the text or file could not be checked. `put` hands it to the page.
+  function warn({ result, put, cancel, names, unread = [] }) {
     close?.();
     const { host, root } = mount();
     // Keep key presses and pastes in the dialog away from the page's own shortcuts.
@@ -103,38 +163,42 @@
     dialog.setAttribute("aria-labelledby", "title");
     const button = (text, onclick, className = "") => el("button", { type: "button", textContent: text, onclick, className });
 
-    close = () => { done = true; close = null; host.remove(); original = ""; };
+    close = () => { done = true; close = null; host.remove(); put = null; };
     dialog.addEventListener("cancel", (e) => { e.preventDefault(); finish("cancelled"); }); // Esc
 
     async function finish(action) {
       if (done) return;
-      const text = action === "masked" ? result.safe : action === "original" ? original : null;
+      const hand = put;
       close();
-      const pasted = text === null || insert(place, text);
-      if (!pasted) offerCopy(action, text);
+      if (action === "cancelled") cancel?.();
+      const pasted = action === "cancelled" || hand(action);
+      if (!pasted) offerCopy(action);
       if (!result) return;
       const saved = await send({ kind: "alert", body: { type: mainType(result.findings), domain, severity: result.severity, action, reason_code: reason } });
       if (!pasted) return;
-      const what = { masked: "Safer version pasted.", original: "Original pasted.", cancelled: "Nothing was pasted." }[action];
-      toast(`${what} ${saved ? "Security was told the type of risk, not the text." : "The alert was not sent."}`, !saved);
+      const what = (names ? { masked: "Safe copy attached.", original: "Original attached.", cancelled: "Nothing was attached." }
+        : { masked: "Safer version pasted.", original: "Original pasted.", cancelled: "Nothing was pasted." })[action];
+      toast(`${what} ${saved ? `Security was told the type of risk, not the ${names ? "file" : "text"}.` : "The alert was not sent."}`, !saved);
     }
 
-    function offerCopy(action, text) {
+    function offerCopy(action) {
       if (action !== "masked") { toast("This page did not accept the text. Paste it again to retry.", true); return; }
       const copy = button("Copy safer version", async () => {
-        try { await navigator.clipboard.writeText(text); shown.remove(); toast("Copied. Paste it where you need it."); } catch { copy.textContent = "Copying was blocked"; }
+        try { await navigator.clipboard.writeText(result.safe); shown.remove(); toast("Copied. Paste it where you need it."); } catch { copy.textContent = "Copying was blocked"; }
       });
       const shown = toast("This page did not accept the text.", true, copy);
     }
 
     if (!result) {
-      dialog.append(el("h2", { id: "title", textContent: "We could not check this text" }),
-        el("p", { textContent: "Look through it yourself before you share it. It has not been pasted." }),
-        el("div", { className: "actions" }, button("Don't paste", () => finish("cancelled"), "main"), button("I checked it, paste", () => finish("original"))));
+      dialog.append(el("h2", { id: "title", textContent: `We could not check this ${names ? "file" : "text"}` }),
+        el("p", { textContent: names ? `${unread.join(", ") || "This file"} has not been attached. Only Word (.docx) and plain text files up to 5 MB can be read, so look through it yourself first.` : "Look through it yourself before you share it. It has not been pasted." }),
+        el("div", { className: "actions" }, button(names ? "Don't attach" : "Don't paste", () => finish("cancelled"), "main"), button(names ? "I checked it, attach" : "I checked it, paste", () => finish("original"))));
       root.append(dialog);
       return dialog.showModal();
     }
 
+    // An email goes to a person you chose, so a client's own figures may be sent. Logins, cards and IDs may not.
+    const blocked = result.severity === "high" && !(MAIL && !["api_key", "password", "payment", "national_id"].includes(mainType(result.findings)));
     const found = [...new Set(result.findings.map((f) => NAMES[f.type]))];
     const tool = el("p", { className: "tool", textContent: "Checking this tool's data policy…" });
     tool.setAttribute("role", "status");
@@ -165,23 +229,25 @@
       el("p", { textContent: `This exact text will go to our server and the Nebius AI model${cut.length < result.safe.length ? ` (first ${CHECK_LIMIT} characters only)` : ""}:` }),
       el("pre", { textContent: cut, tabIndex: 0 }), agree, answer);
 
-    dialog.append(
+    dialog.append(...[
       el("span", { className: `level ${result.severity}`, textContent: LEVELS[result.severity] }),
-      el("h2", { id: "title", textContent: "This has private information" }),
+      el("h2", { id: "title", textContent: names ? "This file has private information" : "This has private information" }),
       el("p", { textContent: `We found ${new Intl.ListFormat("en").format(found)}. ${result.reason}` }),
-      el("h3", { textContent: "Safer version" }), el("pre", { textContent: result.safe, tabIndex: 0 }), tool,
-      el("h3", { textContent: "What did you need help with? (optional)" }), chips,
-      el("div", { className: "actions" }, button("Paste a safer version", () => finish("masked"), "main"),
-        result.severity !== "high" && button("Paste original", () => finish("original")), button("Don't paste", () => finish("cancelled"))),
+      names && el("p", { textContent: `File: ${names.join(", ")}` }),
+      unread.length > 0 && el("p", { textContent: `We could not read ${unread.join(", ")}, so the safe copy leaves it out.` }),
+      el("h3", { textContent: names ? "Safe copy (text only)" : "Safer version" }), el("pre", { textContent: result.safe, tabIndex: 0 }), !MAIL && tool,
+      !MAIL && el("h3", { textContent: "What did you need help with? (optional)" }), !MAIL && chips,
+      el("div", { className: "actions" }, button(names ? "Attach a safe copy" : "Paste a safer version", () => finish("masked"), "main"),
+        !blocked && button(names ? "Attach original" : "Paste original", () => finish("original")), button(names ? "Don't attach" : "Don't paste", () => finish("cancelled"))),
       cloud,
       el("details", {}, el("summary", { textContent: "Why am I seeing this?" }),
-        el("p", { textContent: "Incognitiaa checked this text on your device. Your original text is not stored or sent. Security sees only the type of risk, this tool, your team and what you chose. Rules can miss things, so read the safer version first." })));
+        el("p", { textContent: `Incognitiaa checked this ${names ? "file" : "text"} on your device. The original is not stored or sent to us. Security sees only the type of risk, this tool, your team and what you chose. Rules can miss things, so read the safer version first.` }))].filter(Boolean));
     root.append(dialog);
     dialog.showModal();
     dialog.querySelector(".main").focus();
     dialog.scrollTop = 0;
 
-    send({ kind: "risk", domain }).then((r) => {
+    if (!MAIL) send({ kind: "risk", domain }).then((r) => {
       if (!r) return (tool.textContent = "This tool: ? Unknown. The server could not be reached. Your text is still protected here.");
       tool.replaceChildren(r.simulated ? el("span", { className: "sim", textContent: "Simulated" }) : "", `This tool: ${VERDICTS[r.verdict] || VERDICTS.unknown}. ${r.reason} `);
       if (r.source_url?.startsWith("https://")) tool.append(el("a", { href: r.source_url, target: "_blank", rel: "noreferrer", textContent: `Official source: ${new URL(r.source_url).hostname}` }));

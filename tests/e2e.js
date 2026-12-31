@@ -80,7 +80,11 @@ class Page {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
     return r.result.value;
   }
-  dialog() { return until("dialog", () => this.inDialog("return this.innerText")); }
+  async dialog() {
+    const text = await until("dialog", () => this.inDialog("return this.innerText"));
+    assert.ok(!/^(?:false|undefined|null)$/m.test(text), "stray word in the dialog");
+    return text;
+  }
   press(text) { return this.inDialog(`const b=[...this.querySelectorAll("button,summary")].find(b=>b.textContent.startsWith(${JSON.stringify(text)})); if(!b) return false; b.click(); return true`).then((r) => assert.ok(r, `button ${text}`)); }
   toast() { return until("toast", () => this.inDialog("return this.innerText", "TOAST")); }
   async key(key, code, keyCode, extra = {}) { for (const type of ["rawKeyDown", "keyUp"]) await this.on("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, ...(type === "rawKeyDown" && extra) }); }
@@ -296,6 +300,84 @@ async function main() {
     assert.ok(!/Acme|50 lakh|priya/.test(await p.js("document.documentElement.outerHTML")));
     assert.ok(await p.js("watermark.textContent.includes('Test Viewer')"));
     await p.shot("viewer", 1280, 640, false);
+  });
+
+  const WORD = path.join(ROOT, "samples/project-handover.docx");
+  const make = (name, text) => { const f = path.join(tmp, name); fs.writeFileSync(f, text); return f; };
+  const choose = async (p, files, find = "document.querySelector('input[type=file]')") => {
+    const { result } = await p.on("Runtime.evaluate", { expression: find });
+    await p.on("DOM.setFileInputFiles", { files, objectId: result.objectId });
+  };
+  const got = (p, words) => until(`file with ${words}`, () => p.js(`document.body.innerText.includes(${JSON.stringify(words)})`));
+
+  await check("an uploaded Word file is held and swapped for a safe copy", async () => {
+    await cdp("Target.activateTarget", { targetId: page.target });
+    await choose(page, [make("notes.txt", "Buy milk and finish the slides"), WORD]);
+    const text = await page.dialog();
+    assert.match(text, /This file has private information/);
+    assert.match(text, /API key: \[API_KEY_1\]/);
+    assert.ok(!/Attach original/.test(text) && !/sk-test|Monsoon|priya/.test(text));
+    await page.shot("file-dialog", 1280, 900, false);
+    assert.ok(!(await page.js("messages.innerText.includes('File:')")));
+    await page.press("Attach a safe copy");
+    await got(page, "File: project-handover (safe copy).txt");
+    await got(page, "Buy milk"); // the harmless file goes through unchanged
+    assert.ok(!/sk-test|Monsoon|priya|Acme/.test(await page.js("messages.innerText")));
+    assert.match(await page.toast(), /not the file/);
+  });
+
+  await check("harmless files go straight in, unreadable ones are held, and a drop is checked", async () => {
+    await choose(page, [make("plan.txt", "Water the plants")]);
+    await got(page, "Water the plants");
+    await choose(page, [make("report.pdf", "%PDF-1.7 hello")]);
+    assert.match(await page.dialog(), /could not check this file[\s\S]*report\.pdf/);
+    await page.press("Don't attach");
+    await until("closed", async () => !(await page.inDialog("return true")));
+    assert.ok(!(await page.js("messages.innerText.includes('report.pdf')")));
+    fs.writeFileSync(path.join(tmp, "zip.py"), `import zipfile\nz=zipfile.ZipFile(r"${path.join(tmp, "header.docx")}","w",zipfile.ZIP_DEFLATED)\nz.writestr("word/document.xml","<w:p><w:r><w:t>Hello</w:t></w:r></w:p>")\nz.writestr("word/header1.xml","<w:p><w:r><w:t>api key sk-test1234567890abcdef</w:t></w:r></w:p>")\nz.close()`);
+    require("node:child_process").execFileSync(PYTHON, [path.join(tmp, "zip.py")]);
+    await choose(page, [path.join(tmp, "header.docx")]);
+    assert.match(await page.dialog(), /\[API_KEY_1\]/); // a secret in the page header counts too
+    await page.press("Don't attach");
+    await until("closed again", async () => !(await page.inDialog("return true")));
+    const { x, y } = await page.js("(()=>{box.scrollIntoView({block:'center'});const r=box.getBoundingClientRect();return {x:r.x+30,y:r.y+20}})()");
+    const data = { items: [], files: [make("login.txt", "The staging password is Winter#2027")], dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"]) await page.on("Input.dispatchDragEvent", { type, x, y, data });
+    await page.dialog();
+    await page.press("Attach a safe copy");
+    await got(page, "The staging password is [PASSWORD_1]");
+  });
+
+  await check("Gmail stand-in: attachments are checked, writing is not", async () => {
+    const p = await Page.open("https://mail.google.com/", "<!doctype html><title>Stand-in</title><div id=box contenteditable=true><p><br></p></div><pre id=out></pre>");
+    await p.js(`window.pick=()=>{ const i=window.last=document.createElement("input"); i.type="file"; i.onchange=async()=>{ for(const f of i.files) out.textContent+=f.name+": "+await f.text()+"\\n" }; i.click() }`);
+    await p.on("Page.setInterceptFileChooserDialog", { enabled: true });
+    await cdp("Target.activateTarget", { targetId: page.target });
+    await page.js("navigator.clipboard.writeText('My password is Winter#2027')");
+    await cdp("Target.activateTarget", { targetId: p.target });
+    await p.js("box.focus()");
+    await p.paste();
+    await until("typed freely", () => p.js("box.innerText.includes('Winter#2027')"));
+    assert.ok(!(await p.inDialog("return true")));
+    await p.js("pick()"); // a picker that the page never added to itself
+    await choose(p, [make("contact.txt", "Call me on 98765 43210")], "last");
+    await until("everyday file", () => p.js("out.textContent.includes('98765 43210')"));
+    await p.js("pick()");
+    await choose(p, [make("deal.txt", "Acme's budget is ₹50 lakh")], "last");
+    assert.match(await p.dialog(), /Attach original/); // a client may be sent their own figures
+    await p.press("Don't attach");
+    await until("closed", async () => !(await p.inDialog("return true")));
+    await p.js("pick()");
+    await choose(p, [make("keys.txt", "api key sk-test1234567890abcdef")], "last");
+    const text = await p.dialog();
+    assert.ok(!/Attach original|This tool|need help/.test(text));
+    await p.press("Attach a safe copy");
+    await until("safe file", () => p.js("out.textContent.includes('keys (safe copy).txt: api key [API_KEY_1]')"));
+    assert.ok(!(await p.js("out.textContent.includes('sk-test')")));
+    await until("alert", async () => (await admin("/alerts"))[0].domain === "mail.google.com");
+    const all = JSON.stringify(await sent());
+    for (const secret of ["sk-test", "50 lakh", "Winter", "98765", "Monsoon", "keys.txt", "handover"]) assert.ok(!all.includes(secret), secret);
+    await cdp("Target.closeTarget", { targetId: p.target });
   });
 
   await check("an open tab stays protected after the extension is reloaded", async () => {

@@ -46,9 +46,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // Protects tabs that were already open when the extension was installed or reloaded.
 chrome.runtime.onInstalled.addListener(async () => {
-  for (const { js, matches } of chrome.runtime.getManifest().content_scripts) {
+  for (const { js, matches, world = "ISOLATED" } of chrome.runtime.getManifest().content_scripts) {
     for (const tab of await chrome.tabs.query({ url: matches })) {
-      chrome.scripting.executeScript({ target: { tabId: tab.id }, files: js }).catch(() => {}); // a tab still loading gets them anyway
+      chrome.scripting.executeScript({ target: { tabId: tab.id }, files: js, world }).catch(() => {}); // a tab still loading gets them anyway
     }
   }
 });
