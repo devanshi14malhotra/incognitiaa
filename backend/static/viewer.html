@@ -16,12 +16,11 @@
 <header class="top"><h1>Protected viewer</h1></header>
 <div class="content">
 <noscript><p class="card">This page needs JavaScript.</p></noscript>
-<p id="warn" class="note" hidden>You are in a normal browser, so screenshots are not blocked. Open the Incognitiaa desktop viewer for capture protection.</p>
-<section class="card" id="ask"><h2>Who is reading?</h2><p class="muted">Your name is shown across the page, and saved each time you reveal a value.</p>
+<p class="note">This browser page never shows hidden values, because a browser cannot block screenshots. Use the protected window to read them.</p>
+<section class="card" id="ask"><h2>Who is reading?</h2><p class="muted">Your name is shown across the page.</p>
 <form id="enter"><label for="who">Your name</label><input id="who" required minlength="2" maxlength="60" autocomplete="off">
 <label for="which">Document</label><select id="which" required></select>
-<label for="rkey">Reveal key <span class="muted">(optional, only if you may see hidden values)</span></label><input id="rkey" type="password" autocomplete="off">
-<button class="btn">Open document</button></form><p id="problem" role="alert"></p></section>
+<div class="row left"><button class="btn">Open document</button><button type="button" class="btn light" id="window">Open protected window</button></div></form><p id="problem" role="alert"></p></section>
 <section class="card paper" id="paper" hidden><div class="row"><h2 id="title"></h2><button class="btn light" id="close">Close</button></div>
 <p id="hint" class="muted" role="status"></p><div id="doc"></div><div id="watermark" aria-hidden="true"></div></section>
 </div>

@@ -1,6 +1,6 @@
 // Positions are counted in characters (Array.from), matching the server, so emoji stay in one piece.
 let tags = [];
-const EXAMPLE = "Project Teal (made-up data)\n\nClient: Globex\nFee: ₹20 lakh\nContact: sam@globex.example, 98765 43210\nThe pilot starts in March.";
+const EXAMPLE = "Project Teal (made-up data)\n\nClient: Globex\nFee: ₹20 lakh\nContact: sam@globex.example, 98765 43210\nAPI key: sk-test1234567890abcdef\nServer password: Winter#2027\nThe pilot starts in March.";
 $("kind").append(...Object.entries(TYPES).map(([value, name]) => el("option", { value }, name)));
 const say = (text) => $("said").replaceChildren(text);
 
@@ -26,6 +26,20 @@ function preview() {
 }
 $("text").oninput = () => { if (tags.length) { tags = []; review(); say("The text changed, so the marks were cleared."); } };
 $("example").onclick = () => { $("name").value = "Teal pilot (made up)"; $("text").value = EXAMPLE; tags = []; review(); };
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  say("Reading the file…");
+  try {
+    const { text } = await api("/documents/read", { method: "POST", file });
+    if (!$("name").value) $("name").value = file.name.slice(0, 80);
+    $("text").value = text;
+    tags = [];
+    review();
+    say("The file is ready. Now suggest secrets.");
+  } catch (e) { $("said").replaceChildren(problem(e)); }
+  $("file").value = "";
+};
 $("draft").onsubmit = async (e) => {
   e.preventDefault();
   say("Looking for secrets…");
@@ -57,10 +71,23 @@ onPress($("save"), $("said"), async () => {
   list();
 });
 
+function saved(d) {
+  const said = el("div", { role: "status" });
+  const open = el("button", { className: "btn", ariaLabel: `Open ${d.name} in the protected window` }, "Protected window");
+  const copy = el("button", { className: "btn light", ariaLabel: `Download a safe copy of ${d.name}` }, "Safe copy");
+  onPress(open, said, async () => { await openWindow(d.id); said.replaceChildren(el("p", { className: "muted" }, "Opening in its own window.")); });
+  onPress(copy, said, async () => { // the server sends only stars, so the file has no secrets to find
+    const doc = await api(`/documents/${d.id}`), link = el("a", { href: URL.createObjectURL(new Blob([doc.masked_text], { type: "text/plain" })), download: `${d.name.replace(/\.\w+$/, "").replace(/[^\p{L}\p{N} _()-]/gu, "")} (safe copy).txt` });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    said.replaceChildren(el("p", { className: "muted" }, "Downloaded. Every hidden value is replaced with stars."));
+  });
+  return el("div", { className: "fake" }, el("p", {}, d.name), el("div", { className: "row left" }, open, copy, el("a", { className: "btn light", href: `/viewer?id=${d.id}`, ariaLabel: `Open ${d.name} in the browser` }, "Browser")), said);
+}
 async function list() {
   try {
     const docs = await api("/documents");
-    $("docs").replaceChildren(...(docs.length ? docs.map((d) => el("div", { className: "fake" }, el("div", { className: "row" }, el("span", {}, d.name), el("a", { className: "btn light", href: `/viewer?id=${d.id}`, ariaLabel: `Open ${d.name}` }, "Open")))) : [el("p", { className: "muted" }, "No documents yet.")]));
+    $("docs").replaceChildren(...(docs.length ? docs.map(saved) : [el("p", { className: "muted" }, "No documents yet.")]));
   } catch (e) { $("docs").replaceChildren(problem(e)); }
 }
 async function log() {

@@ -22,6 +22,7 @@
 <p class="muted">Use made-up text only. Suggested secrets are hidden only after you approve them.</p>
 <form id="draft">
 <label for="name">Name <span class="muted">(viewers can see this)</span></label><input id="name" maxlength="80" required autocomplete="off">
+<label for="file">Open a file <span class="muted">(Word or text, up to 5 MB)</span></label><input id="file" type="file" accept=".docx,.txt,.md,.csv,.json,.log">
 <label for="text">Document text</label><textarea id="text" rows="8" maxlength="20000" required></textarea>
 <div class="row left"><button class="btn">Suggest secrets</button><button type="button" class="btn light" id="example">Use an example</button></div>
 <div class="row left"><label for="kind">Or select words above and mark them as</label><select id="kind"></select><button type="button" class="btn light" id="mark">Mark selection</button></div>

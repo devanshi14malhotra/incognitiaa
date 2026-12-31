@@ -211,6 +211,11 @@ def check_masked(text):
 
 
 SAMPLE_RULES = [  # stands in for the model in mock mode
+    ("api_key", r"\b(?:sk-|tvly-|gh[pousr]?_|github_pat_|AKIA|xox[a-z]-)[\w-]{4,}"),
+    ("api_key", r"(?i)\b(?:api|access|secret)[ _-]?key\s*(?:is|[:=])\s*[\"']?([^\s\"',;]*[^\s\"',;.])"),
+    ("password", r"(?i)\b(?:password|passwd|pwd)\s*(?:is|[:=])\s*[\"']?([^\s\"',;]*[^\s\"',;.])"),
+    ("payment", r"\b\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b"),
+    ("national_id", r"\b[A-Z]{5}\d{4}[A-Z]\b"),
     ("email", r"[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+"),
     ("amount", r"(?:₹|\bRs\.?|\$)\s?\d[\d,.]*\d(?:\s?(?:lakh|crore|million))?"),
     ("phone", r"(?:\+91[\s-]?)?\b[6-9]\d{4}[\s-]?\d{5}\b"),

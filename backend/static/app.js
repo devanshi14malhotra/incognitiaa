@@ -51,11 +51,11 @@ const DEMO_KEY = "demo-key"; // demo only: must match DEMO_KEY in backend/.env
 const adminKey = () => sessionStorage.getItem("admin") || "";
 class ApiError extends Error {}
 
-async function api(path, { method = "GET", body, headers } = {}) {
+async function api(path, { method = "GET", body, file, headers } = {}) {
   let reply;
   try {
     reply = await fetch(path, { method, headers: { "x-key": DEMO_KEY, ...(adminKey() && { "x-admin-key": adminKey() }), ...(body && { "content-type": "application/json" }), ...headers },
-      body: body && JSON.stringify(body) });
+      body: file || (body && JSON.stringify(body)) });
   } catch {
     throw new ApiError("The server is not answering. Check that it is running.");
   }
@@ -67,6 +67,8 @@ async function api(path, { method = "GET", body, headers } = {}) {
 }
 
 const problem = (error) => el("p", { className: "error", role: "alert" }, error instanceof ApiError ? error.message : "Something went wrong on this page. Reload it.");
+
+const openWindow = (id) => api(`/documents/${id}/window`, { method: "POST" }); // black in screenshots
 
 // Runs a button's job once at a time and shows any failure next to it.
 function onPress(button, output, job) {

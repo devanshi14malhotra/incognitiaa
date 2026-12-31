@@ -1,5 +1,11 @@
+import html
+import io
 import os
+import re
 import secrets
+import subprocess
+import sys
+import zipfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
@@ -180,6 +186,53 @@ def documents():
 @app.post("/documents/suggest-tags", dependencies=[admin])
 def suggest_tags(body: Draft):
     return ai.suggest_tags(body.text)
+
+
+FILE_LIMIT = 5_000_000
+
+
+def word_text(data):
+    """The words in a .docx file: paragraphs, table cells, tabs and line breaks."""
+    with zipfile.ZipFile(io.BytesIO(data)) as doc:
+        with doc.open("word/document.xml") as part:
+            xml = part.read(4 * FILE_LIMIT + 1)  # never unpack more than this
+    if len(xml) > 4 * FILE_LIMIT:
+        raise ValueError("too big")
+    xml = re.sub(r"<w:tab/>|<w:tab [^>]*>", "\t", re.sub(r"</w:p>|<w:br[ /][^>]*>|<w:cr/>", "\n", xml.decode("utf-8")))
+    return html.unescape("".join(m[1] or m[2] for m in re.finditer(r"<w:t(?: [^>]*)?>([^<]*)</w:t>|([\n\t])", xml))).strip()
+
+
+@app.post("/documents/read", dependencies=[admin])
+async def read_file(request: Request):
+    """Turns a Word or text file into text for review. Nothing is saved here."""
+    data = b""
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > FILE_LIMIT:
+            raise HTTPException(413, "That file is too big. The limit is 5 MB.")
+    try:
+        text = word_text(data) if data.startswith(b"PK") else data.decode("utf-8-sig")
+    except (KeyError, ValueError, zipfile.BadZipFile):  # ValueError covers text that is not UTF-8
+        raise HTTPException(415, "Only Word (.docx) and plain text files can be read.")
+    if "\0" in text or data.startswith(b"%PDF"):
+        raise HTTPException(415, "Only Word (.docx) and plain text files can be read.")
+    if not text.strip():
+        raise HTTPException(422, "No text was found in that file.")
+    if len(text) > 20000:
+        raise HTTPException(413, "That file has more than 20,000 characters. Try a shorter one.")
+    return {"text": text.replace("\r\n", "\n")}
+
+
+@app.post("/documents/{document_id}/window", dependencies=[user])
+def open_window(document_id: int, request: Request):
+    """Demo only: the reader and the server share one computer, so the server can start the window."""
+    load(document_id)
+    if sys.platform != "win32":
+        raise HTTPException(501, "The protected window needs Windows.")
+    subprocess.Popen([sys.executable, str(HERE.parent / "viewer" / "protected.py"), str(document_id)],
+                     env=os.environ | {"INCOGNITIAA_URL": str(request.base_url)},
+                     creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
+    return {"opened": True}
 
 
 @app.post("/documents", dependencies=[admin])

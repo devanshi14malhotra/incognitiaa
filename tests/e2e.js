@@ -270,39 +270,32 @@ async function main() {
     await narrow("alerts");
     await go("/documents-page", "docs.innerText.includes('Sample budget')");
     await p.js("example.click(); draft.requestSubmit()");
-    await until("suggested", () => p.js("document.querySelectorAll('.tagrow').length===5 && save.disabled"));
+    await until("suggested", () => p.js("document.querySelectorAll('.tagrow').length===7 && save.disabled"));
     await p.js("[...document.querySelectorAll('#tags button')][0].click()");
-    assert.ok(!/Globex|20 lakh/.test(await p.js("preview.textContent")));
+    assert.ok(!/Globex|20 lakh|sk-test|Winter/.test(await p.js("preview.textContent")));
     await narrow("documents");
     await p.js("save.click()");
     await until("saved", () => p.js("docs.innerText.includes('Teal pilot')"));
+    await p.js(`(()=>{ // catch the download instead of writing a file
+      URL.createObjectURL=(b)=>{ b.text().then((t)=>(window.copy=t)); return "#"; };
+      HTMLAnchorElement.prototype.click=function(){ window.copyName=this.download; };
+      [...docs.querySelectorAll(".fake")].at(-1).querySelectorAll("button")[1].click() })()`);
+    await until("safe copy", () => p.js("window.copy?.includes('API key: *****') && copyName==='Teal pilot (made up) (safe copy).txt'"));
+    assert.ok(!/Globex|sk-test|Winter/.test(await p.js("window.copy")));
+    await p.js(`(()=>{ const d=new DataTransfer(); d.items.add(new File(["Password: Winter#2027"],"notes.txt")); file.files=d.files; file.dispatchEvent(new Event("change")) })()`);
+    await until("file read", () => p.js("document.getElementById('text').value==='Password: Winter#2027' && document.getElementById('name').value==='notes.txt'"));
     await go("/practice", "!!document.querySelector('#fakes button')");
     await narrow("practice");
   });
 
-  await check("viewer hides values, reveals while held for 5 s, logs and watermarks", async () => {
+  await check("browser viewer shows stars and a watermark, and never holds a value", async () => {
     const p = await Page.open(`${BASE}/viewer?id=1`);
     await until("docs", () => p.js("which.options.length>=1"));
-    await p.js("who.value='Test Viewer'; rkey.value='reveal-demo'; enter.requestSubmit()");
+    await p.js("who.value='Test Viewer'; enter.requestSubmit()");
     await until("open", () => p.js("!paper.hidden && document.querySelectorAll('.secret').length===3"));
-    assert.ok(!/Acme|50 lakh/.test(await p.js("document.documentElement.outerHTML")));
+    assert.ok(!/Acme|50 lakh|priya/.test(await p.js("document.documentElement.outerHTML")));
     assert.ok(await p.js("watermark.textContent.includes('Test Viewer')"));
     await p.shot("viewer", 1280, 640, false);
-    const at = await p.js("(()=>{const r=document.querySelectorAll('.secret')[1].getBoundingClientRect();return {x:r.x+10,y:r.y+8}})()");
-    const mouse = (type) => p.on("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
-    await cdp("Target.activateTarget", { targetId: p.target });
-    await mouse("mousePressed");
-    await until("shown", () => p.js("doc.innerText.includes('₹50 lakh')"));
-    await mouse("mouseReleased");
-    assert.ok(!(await p.js("doc.innerText.includes('₹50 lakh')")));
-    await mouse("mousePressed");
-    await until("shown again", () => p.js("doc.innerText.includes('₹50 lakh')"));
-    const start = Date.now();
-    await until("hidden after 5 s", () => p.js("!doc.innerText.includes('₹50 lakh')"), 7000);
-    assert.ok(Date.now() - start > 4000);
-    await mouse("mouseReleased");
-    const log = await admin("/reveals");
-    assert.deepStrictEqual([log.length, log[0].viewer_name, log[0].field], [2, "Test Viewer", 2]);
   });
 
   await check("an open tab stays protected after the extension is reloaded", async () => {

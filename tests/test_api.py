@@ -29,7 +29,7 @@ def test_alert_rejects_anything_outside_the_lists(client, change):
 
 @pytest.mark.parametrize("method,path", [
     ("get", "/alerts"), ("get", "/insights"), ("get", "/usage"), ("get", "/reveals"), ("post", "/samples"),
-    ("delete", "/samples"), ("post", "/documents"), ("post", "/documents/suggest-tags"), ("post", "/insights/brief"),
+    ("delete", "/samples"), ("post", "/documents"), ("post", "/documents/suggest-tags"), ("post", "/documents/read"), ("post", "/insights/brief"),
     ("get", "/remediation?issuer=aws"), ("post", "/tool-risk/refresh"), ("get", "/documents"), ("get", "/documents/1"),
     ("get", "/tool-risk?domain=claude.ai"), ("post", "/alerts"), ("post", "/check-masked"), ("post", "/documents/1/reveal/1")])
 def test_every_private_route_needs_the_right_key(client, method, path):
@@ -115,3 +115,41 @@ def test_check_masked_limit(client):
     assert client.post("/check-masked", json={"masked_text": "[CLIENT_1]"}, headers=USER).json() == {
         "available": True, "misses": [], "simulated": True}
     assert client.post("/check-masked", json={"masked_text": "a" * 4001}, headers=USER).status_code == 422
+
+
+def docx(xml):
+    import io
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", xml)
+    return out.getvalue()
+
+
+def test_read_word_and_text_files(client):
+    word = docx('<w:p><w:r><w:t xml:space="preserve">Key: </w:t></w:r><w:r><w:t>sk-a&amp;b</w:t></w:r></w:p><w:p><w:r><w:t>One</w:t><w:tab/><w:t>Two</w:t></w:r></w:p>')
+    read = lambda data: client.post("/documents/read", content=data, headers=ADMIN)
+    assert read(word).json() == {"text": "Key: sk-a&b\nOne\tTwo"}
+    assert read("Fee ₹5\r\nEnd".encode()).json() == {"text": "Fee ₹5\nEnd"}
+    for data, status in ((b"%PDF-1.7", 415), (b"\xff\xfe\x00", 415), (b"PK broken", 415), (docx("<w:p/>"), 422), (b"a" * 20001, 413),
+                         (b"a" * 5_000_001, 413), (docx("a" * 20_000_002), 415)):
+        assert read(data).status_code == status
+
+
+def test_document_suggestions_find_logins(client):
+    text = "API key: sk-test1234567890abcdef. Server password is Winter#2027, card 4111 1111 1111 1111"
+    spans = client.post("/documents/suggest-tags", json={"text": text}, headers=ADMIN).json()["spans"]
+    assert [(s["type"], text[s["start"]:s["end"]]) for s in spans] == [
+        ("api_key", "sk-test1234567890abcdef"), ("password", "Winter#2027"), ("payment", "4111 1111 1111 1111")]
+
+
+def test_window_opens_only_for_a_real_document(client, monkeypatch):
+    import main
+    started = []
+    monkeypatch.setattr(main.subprocess, "Popen", lambda args, **_: started.append(args))
+    monkeypatch.setattr(main.sys, "platform", "win32")
+    monkeypatch.setattr(main.subprocess, "CREATE_NO_WINDOW", 0, raising=False)
+    monkeypatch.setattr(main.subprocess, "CREATE_NEW_PROCESS_GROUP", 0, raising=False)
+    assert client.post("/documents/999/window", headers=USER).status_code == 404
+    assert client.post("/documents/1/window").status_code == 401 and not started
+    assert client.post("/documents/1/window", headers=USER).json() == {"opened": True} and started[0][-1] == "1"

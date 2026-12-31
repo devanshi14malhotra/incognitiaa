@@ -68,9 +68,8 @@ pre, #doc { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; backg
 .fake { padding: 12px 0; border-top: 1px solid var(--line); } .fake p { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
 
 .paper { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; min-height: 420px; } #doc { font-size: 18px; line-height: 1.8; background: none; border: 0; padding: 8px 0; }
-.secret { font: inherit; border: 1px dashed var(--accent); color: var(--accent); background: var(--surface); border-radius: 8px; padding: 0 8px; cursor: pointer; touch-action: none; } .secret.shown { background: var(--medium-bg); color: var(--ink); border-style: solid; }
+.secret { font: inherit; border: 1px dashed var(--accent); color: var(--accent); background: var(--surface); border-radius: 8px; padding: 0 8px; }
 #watermark { position: absolute; inset: -20%; pointer-events: none; display: flex; flex-wrap: wrap; align-content: space-around; gap: 48px 40px; transform: rotate(-20deg); opacity: .17; overflow: hidden; }
-.desktop nav { display: none; }
 
 @media (max-width: 1000px) { .two, .wide-left { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
