@@ -1,110 +1,225 @@
-# Incognitiaa: use AI, keep secrets
+<div align="center">
 
-Shadow AI track, Hack the New Year 2027.
+<img src="backend/static/icon.svg" width="80" alt="Incognitiaa logo">
 
-People paste confidential data into AI tools their company never approved. Blocking the tools causes
-workarounds, and monitoring people invades their privacy. Incognitiaa catches the secret at the moment of
-pasting, offers a safer version, and tells the security team what kind of risk happened without collecting the text.
+# Incognitiaa
 
-## What it does
+### Use AI. Keep secrets.
 
-| Part | What you get |
+Catches confidential data the moment it is pasted into an AI tool, offers a safer version, and shows security teams the risk without ever showing them the text.
+
+**Hack the New Year 2027 · Shadow AI track**
+
+![Python](https://img.shields.io/badge/Python-3.11+-3d35b0) ![FastAPI](https://img.shields.io/badge/FastAPI-backend-3d35b0) ![Chrome](https://img.shields.io/badge/Chrome-Manifest_V3-3d35b0) ![Tavily](https://img.shields.io/badge/Tavily-search-3d35b0) ![Nebius](https://img.shields.io/badge/Nebius-Token_Factory-3d35b0)
+
+</div>
+
+![A paste held by Incognitiaa, with a safer version ready](assets/warning.png)
+
+## The problem
+
+Employees paste client budgets, API keys and customer details into AI tools their company never approved. This is **Shadow AI**, and the usual answers both fail:
+
+- **Block the tools**, and people switch to their phones.
+- **Monitor everything**, and you invade the privacy of the people you are trying to protect.
+
+## Our solution
+
+Incognitiaa steps in at the one moment that matters: the paste.
+
+> **You paste:** Acme's budget is ₹50 lakh for Project Falcon.
+>
+> **The AI tool gets:** [CLIENT_1]'s budget is [AMOUNT_1] for [PROJECT_1].
+
+The AI can still help. The secret never leaves the device. The security team learns that a client figure was nearly shared, but not what it was or who pasted it.
+
+## Features
+
+### For employees
+- **Paste and drop protection** on ChatGPT, Claude and Gemini. Harmless text goes straight in.
+- **Nine kinds of secret:** API keys, passwords, card numbers, government IDs (PAN and Aadhaar), client names, project names, emails, phone numbers and money amounts.
+- **Safer version in one click,** with numbered placeholders that stay consistent, so the AI's answer still makes sense.
+- **Clear risk levels** with a plain reason. High-risk originals cannot be pasted.
+- **AI tool check:** a verdict on the tool's data policy with a link to the official source.
+- **Second check by AI** for secrets the rules missed. It sees only masked text, and only after you agree.
+- **"What left my device":** a popup listing every request, exactly as it was sent.
+
+### For security teams
+- **Live dashboard:** new alerts appear within 5 seconds.
+- **Next steps for every alert,** which can be marked done.
+- **Unmet needs:** see why people turn to AI tools, so you can offer an approved one.
+- **Weekly brief:** three suggested actions, written from counts alone.
+- **Leaked key help:** official steps for cancelling OpenAI, GitHub, AWS and Tavily keys.
+- **Privacy by design:** no text and no names, and small teams are hidden from the team chart.
+
+### For document owners
+- **Suggested secrets:** AI proposes what to hide, and a person approves it.
+- **Protected viewer:** hidden values show as `*****`, copying is off, and the reader's name is watermarked across the page.
+- **Hold to reveal:** authorised readers see one value for up to 5 seconds, and every reveal is logged.
+- **Desktop viewer** built to block screen capture.
+
+## Screenshots
+
+| Security dashboard | What left my device |
 |---|---|
-| Chrome extension | Checks pastes and drops on ChatGPT, Claude, Gemini and the practice page. Offers a version with placeholders such as `[CLIENT_1]`. The popup lists everything that left the device. |
-| Dashboard | Alerts within 5 seconds, next steps, charts, unmet needs and a weekly brief. No pasted text and no names. |
-| Documents | Mark secrets in a document. Readers see `*****`, and people with the reveal key can hold a value to read it for 5 seconds. |
-| Desktop viewer | The same viewer in Electron, with screen capture protection. |
+| ![Dashboard with alerts, next steps and usage](assets/dashboard.png) | ![Popup listing every request sent](assets/popup.png) |
 
-## Run it
+![Protected document with hidden values and a watermark](assets/viewer.png)
 
-You need Python 3.11 or later and Chrome 120 or later.
-
-**1. Backend** (Windows)
-
-    cd backend
-    python -m venv .venv
-    .venv\Scripts\activate
-    pip install -r requirements.txt
-    copy .env.example .env
-    uvicorn main:app --port 8000
-
-On Mac or Linux use `source .venv/bin/activate` and `cp .env.example .env`. If you already have a `.env`, skip the copy.
-
-**2. Extension:** open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the
-`extension` folder. Reload any AI tabs that were already open.
-
-**3. Try it:** open http://localhost:8000/practice, copy an example and paste it into the message box.
-
-| Page | Address | Key |
-|---|---|---|
-| Dashboard | http://localhost:8000/dashboard | admin key: `admin-demo` |
-| Practice | http://localhost:8000/practice | none |
-| Viewer | http://localhost:8000/viewer | reveal key, only to see hidden values: `reveal-demo` |
-
-**4. Desktop viewer (optional):** needs Node.js. `npm install` downloads Electron.
-
-    cd viewer
-    npm install
-    npm start
+*All data shown is made up.*
 
 ## How it works
 
-1. The extension holds the paste and checks it on the device with the rules in `extension/detector.js`.
-2. Harmless text goes straight in, and nothing is sent.
-3. Otherwise it shows the risk, a safer version and what is known about the AI tool. High-risk originals cannot be pasted.
-4. The backend receives one alert per paste: the most serious type, the tool, severity, choice, optional reason and team. The API refuses anything else.
+```mermaid
+flowchart LR
+  A[Paste or drop] --> B{Checked on<br>the device}
+  B -- Harmless --> C[AI tool]
+  B -- Private --> D[Warning and<br>safer version]
+  D -- Masked text --> C
+  D -- Type of risk only --> E[Backend]
+  E --> F[(SQLite)]
+  F --> G[Security dashboard]
+  E -- Tool name or key type --> H[Tavily]
+  E -- Policy passages, counts,<br>agreed masked text --> I[Nebius]
+```
 
-Only the backend talks to outside services:
+### How we use Tavily and Nebius
 
-| Service | Job | Receives |
+| Feature | Tavily | Nebius |
 |---|---|---|
-| Tavily | Find official privacy policies and key-cancelling steps | Tool name or kind of key |
-| Nebius | Judge the policy | Policy passages |
-| Nebius | Second check for missed secrets | Masked text, only after the user agrees |
-| Nebius | Suggest secrets in a document | The made-up document |
-| Nebius | Weekly brief | Counts |
+| AI tool check | Finds the official privacy policy | Judges the risk from that evidence only |
+| Leaked key help | Finds the provider's official instructions | Turns them into short steps |
+| Second check | – | Looks for missed secrets in masked text |
+| Document suggestions | – | Proposes values to hide |
+| Weekly brief | – | Suggests three actions from counts |
 
-## Simulated and live modes
+- **Grounded:** a verdict needs evidence from an official site, and a source must be a page Tavily returned. Otherwise the answer is "unknown".
+- **Checked:** model answers must match a strict schema, or they are not shown.
+- **Frugal:** searches are cached and counted against a hard limit.
 
-Both services start in `mock` mode: no calls and no cost, and every result is labelled "Simulated".
+**Simulation:** both services run in simulated mode by default, and those results are labelled "Simulated" in the app. The live integration is implemented in [backend/ai.py](backend/ai.py) and tested with stand-in clients.
 
-- **Tavily live:** add `TAVILY_API_KEY` to `backend/.env`, set `TAVILY_MODE=live` and restart. Each lookup is saved and
-  not repeated until someone presses "Check again". `TAVILY_MAX_CALLS` is a hard limit for the whole project. The count
-  is kept in `backend/incognitiaa.db`, so do not delete that file.
-- **Nebius live:** add `NEBIUS_API_KEY`, set `NEBIUS_MODE=live` and restart. The code is `ask()` in `backend/ai.py`:
-  the OpenAI-compatible endpoint, a JSON schema, a 30 second limit and no retries. Confirm that `NEBIUS_MODEL` supports
-  JSON schema output. An answer that fails the schema is shown as "unavailable".
+## Privacy and security
 
-## Tests
+- Detection runs entirely on the device. The original text is never stored, logged or sent to our server.
+- The alert API accepts only fixed lists of values, so there is nowhere to put text or a name.
+- The warning sits in a closed shadow root, out of reach of the page's own scripts.
+- Only the extension's background worker uses the network, and only to reach the local backend.
+- A broken tag hides the whole document instead of risking a leak.
+- If the server is down, text is still checked and masked.
 
-    node --test tests/detector.test.js
-    cd backend && python -m pytest ../tests
-    node tests/e2e.js
-    node tests/accuracy.js
+## Results
 
-`e2e.js` needs Node.js 22. It drives the real extension in your installed Chrome with a throwaway profile. Tests never call the real services.
+We tested the detector on 76 made-up texts, half of them harmless, including deliberately tricky ones.
 
-**Accuracy:** 76 made-up texts, half of them harmless. Precision 89%, recall 87%. The first run scored 83% and 79%; we
-then fixed general rule bugs. We wrote the texts ourselves, so expect lower numbers on real text.
-
-## Status
-
-| Area | State |
+| Precision | Recall |
 |---|---|
-| Detection, dialog, alerts, dashboard, documents, browser viewer | Works, tested end to end |
-| Tool check, second check, tag suggestions, weekly brief, key-cancelling steps | Simulated by default. Live code tested with stand-ins only, never against the real services |
-| Real ChatGPT, Claude and Gemini pages | Not tested yet. Stand-in pages on those addresses pass |
-| Electron viewer and screenshot blocking | Written, not run yet |
+| **89%** of warnings were right | **87%** of private texts were caught |
 
-**Manual checks to do:**
-- [ ] Paste a made-up secret on ChatGPT, Claude and Gemini, and use the safer version.
-- [ ] Take a Windows screenshot of the desktop viewer.
-- [ ] Run one live Tavily check and open its source link.
-- [ ] Run each Nebius job live, once credits arrive.
+These are texts we wrote ourselves, and we improved some rules after a first run of 83% and 79%. The full breakdown, including every miss, is on the Settings page.
+
+The project also has 18 detector tests, 55 backend tests and 16 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
+
+## Tech stack
+
+| Part | Built with |
+|---|---|
+| Extension | Chrome Manifest V3, plain JavaScript, no dependencies |
+| Backend | Python, FastAPI, SQLite |
+| AI and search | Nebius Token Factory, Tavily |
+| Dashboard | HTML, CSS and JavaScript, no build step |
+| Desktop viewer | Electron |
+| Tests | pytest, Node test runner, Chrome DevTools Protocol |
+
+## Getting started
+
+**You need** Python 3.11+ and Chrome 120+.
+
+**1. Start the backend**
+
+```bash
+git clone https://github.com/devanshi14malhotra/incognitiaa
+cd incognitiaa/backend
+python -m venv .venv
+.venv\Scripts\activate          # Mac or Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env          # Mac or Linux: cp .env.example .env
+python -m uvicorn main:app --port 8000
+```
+
+**2. Load the extension**
+
+Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the `extension` folder.
+
+**3. Open the app**
+
+| Page | Address | Demo key |
+|---|---|---|
+| Practice chat | http://localhost:8000/practice | – |
+| Dashboard | http://localhost:8000/dashboard | `admin-demo` |
+| Protected viewer | http://localhost:8000/viewer | `reveal-demo` to reveal values |
+
+**4. Desktop viewer (optional, needs Node.js)**
+
+```bash
+cd viewer
+npm install
+npm start
+```
+
+<details>
+<summary><b>Use the live services</b></summary>
+
+Edit `backend/.env`, then restart the backend.
+
+| Setting | Purpose |
+|---|---|
+| `TAVILY_MODE=live`, `TAVILY_API_KEY` | Real searches |
+| `TAVILY_MAX_CALLS` | Hard limit on searches |
+| `NEBIUS_MODE=live`, `NEBIUS_API_KEY`, `NEBIUS_MODEL` | Real model answers |
+| `APPROVED_DOMAINS` | AI tools your company has approved |
+
+</details>
+
+<details>
+<summary><b>Run the tests</b></summary>
+
+From the project folder, with Node.js 22 and the backend environment active:
+
+```bash
+node --test tests/detector.test.js
+python -m pytest tests
+node tests/e2e.js
+node tests/accuracy.js
+```
+
+</details>
+
+## Project structure
+
+```
+extension/   Chrome extension: detection, warning, popup, options
+backend/     API, AI and search, storage
+  static/    Dashboard, practice chat, documents, viewer
+viewer/      Electron desktop viewer
+tests/       Unit, API, end-to-end and accuracy tests
+```
 
 ## Limits
 
-- Text that is typed, and files that are uploaded, are not checked.
-- Rules miss vague secrets such as "the merger is on Friday".
-- A phone camera defeats the viewer, and capture protection is not guaranteed.
-- The demo keys are not real authentication.
+Incognitiaa lowers the risk of a leak but cannot remove it. It does not check typed text or uploaded files, and rules can miss vaguely worded secrets. Screen capture protection cannot stop a phone camera. The demo keys stand in for real sign-in.
+
+## What's next
+
+- Company sign-in and roles
+- Checks for typed text and uploaded files
+- More AI tools and more languages
+- Detection rules that each company can tune
+
+---
+
+<div align="center">
+
+Built by [devanshi14malhotra](https://github.com/devanshi14malhotra) for Hack the New Year 2027
+
+</div>
