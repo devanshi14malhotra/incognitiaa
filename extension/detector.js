@@ -15,7 +15,7 @@
     /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
     /\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]*/g,
     /\b(?:sk-|tvly-)(?=[\w-]*\d)[\w-]{12,}/g,
-    /\b(?:gh[pousr]_|github_pat_)\w{12,}/g,
+    /\b(?:gh[pousr]?_(?!token|repo|user|cli|pages|actions|api|pat\b)|github_pat_)\w{4,}/g,
     /\b(?:AKIA|ASIA)[0-9A-Z]{12,}/g,
     /\bxox[a-z]-[\w-]{10,}/g,
   ];
@@ -79,6 +79,34 @@
       if (value.length < 4 || value.includes(USED) || NOT_A_VALUE.test(value) || (!quoted && CODE_LOOKUP.test(value))) continue;
       if (!/\d/.test(value) && !(quoted && !/\s/.test(value)) && !(/\s/.test(joiner) && value.includes("_"))) continue; // "api key is invalid"
       const start = index + whole.length - raw.length + (quoted ? 1 : 0);
+      spans.push([start, start + value.length]);
+    }
+    return spans;
+  }
+
+  // Everyday wording: "password hello123", "my password is hello", "api key gh_12345".
+  const KEY_WORD = "(?:api|access|secret|private|openai|github|aws|google|gemini|stripe|slack|azure|tavily|nebius)[\\s_-]?keys?";
+  const PASSWORD_WORD = "passwords?|passwd|passcode|passphrase|pwd|token|secret";
+  const JOIN = "(\\s{1,5}(?:is|are|was)\\s{1,5}|\\s{0,5}[:=]\\s{0,5}|\\s{1,5}[-\u2013\u2014>]{1,2}\\s{1,5}|\\s{1,5})";
+  const spoken = (words) => new RegExp(`(?<![A-Za-z])((?:my|our|your|his|her|their|here[\u2019']?s|here is|this is|use|using)\\s(?:[\\w-]{1,20}\\s){0,2})?(?:${words})${JOIN}(\\S{4,200})`, "gi");
+  const SPOKEN_KEY = spoken(KEY_WORD), SPOKEN_PASSWORD = spoken(PASSWORD_WORD);
+  const TECH_WORD = /^(?:sha|md|base|utf|oauth|aes|rsa|http|bcrypt|argon|web|ipv|es)-?\d/i;
+  const ORDINARY = new Set(("weak strong broken lost stolen gone safe secure being still always never already also rejected denied leaked visible exposed " +
+    "working blocked stored saved public private hardcoded short long empty blank different same here there what this that very really only just about " +
+    "going getting asking compromised unknown forgotten revoked active inactive disabled enabled valid fine read-only rate-limited shown used sent " +
+    "encrypted hashed simple complex easy hard good okay similar shared required optional expired invalid incorrect wrong missing hidden changed needed correct " +
+    "reset null none true false undefined string").split(" "));
+  // Made-up strings rather than words: underscores, tripled letters, mixed case or a long run of consonants.
+  const looksRandom = (v) => /_/.test(v) || /([a-z])\1\1/i.test(v) || /[a-z][A-Z]/.test(v) || /[bcdfghjklmnpqrstvwxz]{5}/i.test(v);
+  function spokenSecrets(text, pattern) {
+    const spans = [];
+    for (const m of text.matchAll(pattern)) {
+      const raw = m[3], value = raw.replace(/^["'`]|["'`,;.!?)\]}]+$/g, "");
+      if (value.length < 4 || value.includes(USED) || NOT_A_VALUE.test(value) || CODE_LOOKUP.test(value) || TECH_WORD.test(value) || /[([]|^https?:/.test(value)) continue;
+      const mixed = value.length >= 6 && /\d/.test(value) && /[a-z]/i.test(value);
+      const told = m[1] && /is|are|was/i.test(m[2]) && !ORDINARY.has(value.toLowerCase()) && (value.length < raw.length || /^\s*(?:$|\n|(?:and|can|please|why|but|so)\b)/i.test(text.slice(m.index + m[0].length, m.index + m[0].length + 20)));
+      if (!mixed && !told && !(m[1] && looksRandom(value))) continue;
+      const start = m.index + m[0].length - raw.length + raw.indexOf(value);
       spans.push([start, start + value.length]);
     }
     return spans;
@@ -157,7 +185,9 @@
     const rules = [
       ["api_key", (t) => every(t, KEY_RULES)],
       ["api_key", namedKeys],
+      ["api_key", (t) => spokenSecrets(t, SPOKEN_KEY)],
       ["password", passwords],
+      ["password", (t) => spokenSecrets(t, SPOKEN_PASSWORD)],
       ["payment", cards],
       ["national_id", ids],
       ["email", (t) => every(t, [/(?<![\w.+%-])[\w.+%-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){0,8}\.[A-Za-z][\w-]{1,62}/g])],
