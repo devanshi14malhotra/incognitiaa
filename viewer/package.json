@@ -1,9 +1,0 @@
-{
-  "name": "incognitiaa-viewer",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Desktop viewer for documents with hidden values",
-  "main": "main.js",
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "45.8.3" }
-}
