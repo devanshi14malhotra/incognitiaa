@@ -8,3 +8,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 docs/design-reference.png
+
+# Local notes: only the README and the demo script are shared
+/*.md
+!/README.md
+docs/*
+!docs/DEMO.md
