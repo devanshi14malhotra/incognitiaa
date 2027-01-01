@@ -42,6 +42,7 @@ The AI can still help. The secret never leaves the device. The security team lea
 - **Nine kinds of secret:** API keys, passwords, card numbers, government IDs (PAN and Aadhaar), client names, project names, emails, phone numbers and money amounts.
 - **Safer version in one click,** with numbered placeholders that stay consistent, so the AI's answer still makes sense.
 - **Clear risk levels** with a plain reason. High-risk originals cannot be pasted.
+- **"This isn't a secret":** report a wrong warning in two clicks. Only the kind of warning and a reason from a fixed list are sent, never the text.
 - **AI tool check:** a verdict on the tool's data policy with a link to the official source.
 - **Second check by AI** for secrets the rules missed. It sees only masked text, and only after you agree.
 - **"What left my device":** a popup listing every request, exactly as it was sent.
@@ -49,6 +50,7 @@ The AI can still help. The secret never leaves the device. The security team lea
 ### For security teams
 - **Live dashboard:** new alerts appear within 5 seconds.
 - **Next steps for every alert,** which can be marked done.
+- **Reported mistakes:** confirm or reject each report. After three confirmed mistakes, that rule still warns but no longer blocks, and you can undo it.
 - **Unmet needs:** see why people turn to AI tools, so you can offer an approved one.
 - **Weekly brief:** three suggested actions, written from counts alone.
 - **Leaked key help:** official steps for cancelling OpenAI, GitHub, AWS and Tavily keys.
@@ -103,12 +105,20 @@ flowchart LR
 
 **What is live:** Tavily has been run live in the app with a real key. Nebius is simulated until credits arrive, and its results are labelled "Simulated". Its integration is written in [backend/ai.py](backend/ai.py) and tested with stand-in clients only. A fresh copy starts with both simulated, so it runs without any keys.
 
+### How it learns from mistakes
+
+1. An employee presses **This isn't a secret** and picks a reason. The value stays hidden for now.
+2. Security sees the report on the Alerts page and marks it wrong or right.
+3. After three confirmed mistakes, if at least three in four reviews agree, the rule is relaxed for everyone. It still warns and still offers the safer version, but the person can choose.
+
+Reports alone never change anything, so nobody can report their way past a warning. Rules that match an exact format, such as `sk-…` keys, card numbers and government IDs, are never relaxed. This adjusts the detection rules. It does not train an AI model, because that would mean collecting the text.
+
 ## Privacy and security
 
 - Pasted text and uploaded files are checked entirely on the device. The original is never stored, logged or sent to our server.
 - The extension runs only on ChatGPT, Claude, Gemini, Gmail and the practice page. It looks at the moment something is pasted, dropped or attached, and does not record typing.
 - In Gmail it looks only at attachments, not at your inbox or what you write.
-- The alert API accepts only fixed lists of values, so there is nowhere to put text or a name.
+- The alert and report APIs accept only fixed lists of values, so there is nowhere to put text or a name.
 - The warning sits in a closed shadow root, out of reach of the page's own scripts.
 - Only the extension's background worker uses the network, and only to reach the local backend.
 - A broken tag hides the whole document instead of risking a leak.
@@ -124,7 +134,7 @@ We tested the detector on 76 made-up texts, half of them harmless, including del
 
 These are texts we wrote ourselves, and we improved some rules after a first run of 83% and 79%. The full breakdown, including every miss, is on the Settings page.
 
-The project also has 19 detector tests, 63 backend and viewer tests and 21 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
+The project also has 20 detector tests, 74 backend and viewer tests and 22 end-to-end checks that drive the real extension in Chrome, using stand-in pages for the AI sites.
 
 ## Tech stack
 
