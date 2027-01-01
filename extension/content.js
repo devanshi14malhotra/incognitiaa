@@ -2,7 +2,7 @@
 // this page's memory only, and is dropped when the dialog closes.
 (() => {
   globalThis.incognitiaaStop?.(); // never run twice in one page
-  const { scan, mainType } = globalThis.incognitiaaDetector;
+  const { scan, mainType, judge } = globalThis.incognitiaaDetector;
   const files = globalThis.incognitiaaFiles;
   const domain = location.hostname;
   const MAIL = domain === "mail.google.com"; // only attachments are checked there, never what you write
@@ -19,6 +19,7 @@
   const LEVELS = { high: "▲ High risk", medium: "◆ Medium risk", low: "● Low risk" };
   const VERDICTS = { approved: "✓ Approved", caution: "⚠ Use with caution", avoid: "✕ Avoid", unknown: "? Unknown" };
   const NEEDS = { writing: "Writing", coding: "Coding", translation: "Translation", analysis: "Analysis", other: "Something else" };
+  const WHY = { ordinary_word: "It's an ordinary word or number", test_value: "It's a made-up or test value", public: "It's already public", other: "Something else" };
   const CHECK_LIMIT = 4000; // the server accepts no more than this
 
   function textOf(data) {
@@ -76,7 +77,7 @@
     const words = read.filter((t) => typeof t === "string"), unread = chosen.filter((_f, i) => read[i] === null).map((f) => f.name);
     let result;
     try { result = scan(words.join(GAP), settings); } catch { result = null; }
-    const found = result?.severity && (!MAIL || result.severity === "high"); // email often holds names and phone numbers
+    const found = result?.severity && (!MAIL || judge(result.findings)[0] === "high"); // email often holds names and phone numbers
     if (result && !found && !unread.length) return give(chosen);
     const put = (action) => {
       if (action !== "masked") return give(chosen);
@@ -201,7 +202,7 @@
     }
 
     // An email goes to a person you chose, so a client's own figures may be sent. Logins, cards and IDs may not.
-    const blocked = result.severity === "high" && !(MAIL && !["api_key", "password", "payment", "national_id"].includes(mainType(result.findings)));
+    const isBlocked = () => result.severity === "high" && !(MAIL && !["api_key", "password", "payment", "national_id"].includes(mainType(result.findings)));
     const found = [...new Set(result.findings.map((f) => NAMES[f.type]))];
     const tool = el("p", { className: "tool", textContent: "Checking this tool's data policy…" });
     tool.setAttribute("role", "status");
@@ -232,17 +233,57 @@
       el("p", { textContent: `This exact text will go to our server and the Nebius AI model${cut.length < result.safe.length ? ` (first ${CHECK_LIMIT} characters only)` : ""}:` }),
       el("pre", { textContent: cut, tabIndex: 0 }), agree, answer);
 
+    // "This isn't a secret": says which rule was wrong and why, from fixed lists. The value stays hidden.
+    let why = null, wrong = result.findings.length === 1 ? result.findings[0] : null;
+    const choices = (list, pick) => {
+      const box = el("div", { className: "chips" });
+      for (const [value, label] of list) {
+        const chip = button(label, () => {
+          pick(value);
+          for (const c of box.children) c.setAttribute("aria-pressed", String(c === chip));
+          report.disabled = !wrong || !why;
+        });
+        chip.setAttribute("aria-pressed", String(value === wrong));
+        box.append(chip);
+      }
+      return box;
+    };
+    const told = el("p");
+    told.setAttribute("role", "status");
+    const report = button("Report this mistake", async () => {
+      report.disabled = true;
+      told.textContent = "Sending…";
+      const r = await send({ kind: "report", body: { rule: wrong.rule, why, domain } });
+      told.textContent = r ? "Reported, thank you. Security will review it. It stays hidden for now, so use the safer version." : "The report was not sent. Try again.";
+      if (!r) report.disabled = false;
+      else mistake.querySelectorAll("button").forEach((b) => (b.disabled = true));
+    });
+    report.disabled = true;
+    const mistake = el("details", {}, el("summary", { textContent: "This isn't a secret" }),
+      el("p", { textContent: "Tell security this warning is wrong, so it can improve. They see the kind of warning and your reason, never the text." }),
+      el("h3", { textContent: "Which one is wrong?" }), choices(result.findings.slice(0, 20).map((f) => [f, `${f.placeholder} ${NAMES[f.type]}`]), (f) => (wrong = f)),
+      el("h3", { textContent: "Why?" }), choices(Object.entries(WHY), (w) => (why = w)), el("div", { className: "actions" }, report), told);
+
+    const badge = el("span"), says = el("p"), original = button(names ? "Attach original" : "Paste original", () => finish("original"));
+    const show = () => {
+      badge.className = `level ${result.severity}`;
+      badge.textContent = LEVELS[result.severity];
+      says.textContent = `We found ${new Intl.ListFormat("en").format(found)}. ${result.reason}`;
+      original.hidden = isBlocked();
+    };
+    show();
+
     dialog.append(...[
-      el("span", { className: `level ${result.severity}`, textContent: LEVELS[result.severity] }),
+      badge,
       el("h2", { id: "title", textContent: names ? "This file has private information" : "This has private information" }),
-      el("p", { textContent: `We found ${new Intl.ListFormat("en").format(found)}. ${result.reason}` }),
+      says,
       names && el("p", { textContent: `File: ${names.join(", ")}` }),
       unread.length > 0 && el("p", { textContent: `We could not read ${unread.join(", ")}, so the safe copy leaves it out.` }),
       el("h3", { textContent: names ? "Safe copy (text only)" : "Safer version" }), el("pre", { textContent: result.safe, tabIndex: 0 }), !MAIL && tool,
       !MAIL && el("h3", { textContent: "What did you need help with? (optional)" }), !MAIL && chips,
       el("div", { className: "actions" }, button(names ? "Attach a safe copy" : "Paste a safer version", () => finish("masked"), "main"),
-        !blocked && button(names ? "Attach original" : "Paste original", () => finish("original")), button(names ? "Don't attach" : "Don't paste", () => finish("cancelled"))),
-      cloud,
+        original, button(names ? "Don't attach" : "Don't paste", () => finish("cancelled"))),
+      mistake, cloud,
       el("details", {}, el("summary", { textContent: "Why am I seeing this?" }),
         el("p", { textContent: `Incognitiaa checked this ${names ? "file" : "text"} on your device. The original is not stored or sent to us. Security sees only the type of risk, this tool, your team and what you chose. Rules can miss things, so read the safer version first.` }))].filter(Boolean));
     root.append(dialog);
@@ -251,6 +292,10 @@
     dialog.scrollTop = 0;
 
     if (!MAIL) send({ kind: "risk", domain }).then((r) => {
+      if (r?.relaxed) { // security may have reviewed this rule since the last warning
+        [result.severity, result.reason] = judge(result.findings, r.relaxed);
+        show();
+      }
       if (!r) return (tool.textContent = "This tool: ? Unknown. The server could not be reached. Your text is still protected here.");
       // What Tavily really found comes first. Only the verdict on it may be a sample.
       const live = r.quote && el("p", { className: "tool" }, el("span", { className: "sim live", textContent: "Live" }), `Found by Tavily: “${r.quote}”`);
@@ -276,7 +321,7 @@
     button:hover { background: #ebe8e0; } button.main { background: #34312d; border-color: #34312d; color: #fff; } button.main:hover { background: #000; } button:disabled { opacity: .6; }
     .chips, .actions { display: flex; flex-wrap: wrap; gap: 8px; } .actions { margin: 20px 0 12px; } .chips button { font-weight: 400; min-height: 36px; padding: 4px 14px; }
     .chips button[aria-pressed=true] { background: #3d35b0; border-color: #3d35b0; color: #fff; }
-    details pre { margin-bottom: 10px; }
+    details pre { margin-bottom: 10px; } [hidden] { display: none; }
     :focus-visible { outline: 3px solid #3d35b0; outline-offset: 2px; }
     .toast { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; max-width: min(420px, calc(100vw - 32px)); padding: 14px 18px; border-radius: 16px; box-shadow: 0 6px 24px #0003; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .toast.bad { background: #fdf0d5; color: #6f4a00; }`;

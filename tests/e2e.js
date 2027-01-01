@@ -189,7 +189,7 @@ async function main() {
     const all = JSON.stringify(await sent());
     await until("9 requests", async () => (await sent()).filter((e) => e.result === "Delivered").length === 9); // 4 tool checks, 4 alerts, 1 second check
     for (const secret of ["Acme", "50 lakh", "Falcon", "priya", "98765", "4111", "sk-test"]) assert.ok(!all.includes(secret), secret);
-    assert.deepStrictEqual(Object.keys(await options.js("chrome.storage.local.get()")).sort(), ["backend", "clients", "demoKey", "projects", "team"]);
+    assert.deepStrictEqual(Object.keys(await options.js("chrome.storage.local.get()")).sort(), ["backend", "clients", "demoKey", "projects", "relaxed", "team"]);
   });
 
   for (const site of ["chatgpt.com", "claude.ai", "gemini.google.com"]) {
@@ -223,6 +223,49 @@ async function main() {
       await until(`round ${n}`, () => p.js(`box.innerText.split("Here's my API key [API_KEY_1]. Include").length === ${n + 1} && !box.innerText.includes("gh_")`));
     }
     await cdp("Target.closeTarget", { targetId: p.target });
+  });
+
+  await check("a mistake can be reported, and the rule learns once security confirms it", async () => {
+    const review = async (method, path, body) => (await fetch(BASE + path, { method, headers: { "x-admin-key": "admin-demo", "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+    await cdp("Target.activateTarget", { targetId: page.target });
+    const d = await Page.open(`${BASE}/practice`);
+    await d.js("sessionStorage.setItem('admin','admin-demo')");
+    for (const n of [1, 2, 3]) {
+      await cdp("Target.activateTarget", { targetId: page.target });
+      await page.copyThenPaste("A false alarm");
+      assert.ok(!/Paste original/.test(await page.dialog()));
+      await page.press("This isn't a secret");
+      await page.press("It's an ordinary word");
+      await page.press("Report this mistake");
+      await until("reported", () => page.inDialog("return this.innerText.includes('Reported, thank you')"));
+      assert.ok(!/Paste original/.test(await page.dialog())); // reporting alone never unlocks it
+      if (n === 1) await page.shot("report", 1280, 1000, false);
+      await page.press("Paste a safer version");
+      await until("masked", () => page.js("box.value.includes('[PASSWORD_1]')"));
+      if (n === 3) break;
+      const { waiting } = await admin("/reports");
+      await review("PATCH", `/reports/${waiting[0].id}`, { verdict: "mistake" });
+    }
+    await d.on("Page.navigate", { url: `${BASE}/dashboard` });
+    await until("overview", () => d.js("document.getElementById('wrong').innerText.includes('1 warning reported as wrong')"));
+    await d.on("Page.navigate", { url: `${BASE}/alerts-page` });
+    await until("report card", () => d.js("waiting.innerText.includes('An ordinary word or number')"));
+    await d.shot("reports", 1280, 900, false);
+    await d.js("[...waiting.querySelectorAll('button')].find(b=>b.textContent.startsWith('Yes')).click()");
+    await until("learned", () => d.js("learned.innerText.includes('Learned: warns, no longer blocks')"));
+    await d.shot("learned", 1280, 900, false);
+    await cdp("Target.activateTarget", { targetId: page.target });
+    await page.copyThenPaste("A false alarm");
+    await until("unlocked", () => page.inDialog("return /Medium risk/.test(this.innerText) && /Paste original/.test(this.innerText)"));
+    await page.shot("learned-dialog", 1280, 860, false);
+    await page.press("Paste original");
+    await until("original", () => page.js("box.value.includes('k8s-config')"));
+    await page.copyThenPaste("API key"); // an exact format still blocks
+    assert.match(await page.dialog(), /High risk/);
+    assert.ok(!/Paste original/.test(await page.dialog()));
+    await page.press("Don't paste");
+    assert.ok(!JSON.stringify(await sent()).includes("k8s"));
+    await cdp("Target.closeTarget", { targetId: d.target });
   });
 
   await check("popup lists payloads and can switch checking off", async () => {

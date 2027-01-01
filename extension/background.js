@@ -6,6 +6,7 @@ const ROUTES = {
   risk: (m) => ["GET", `/tool-risk?domain=${encodeURIComponent(m.domain)}`],
   check: (m) => ["POST", "/check-masked", { masked_text: m.text }],
   alert: (m) => ["POST", "/alerts", m.body],
+  report: (m) => ["POST", "/reports", m.body],
 };
 
 let writing = Promise.resolve();
@@ -21,7 +22,7 @@ function log(entry) { // one at a time, so entries are never lost
 
 async function send(msg) {
   const { backend, demoKey, team } = await incognitiaaSettings.load();
-  if (msg.kind === "alert") msg.body.team = team;
+  if (msg.kind === "alert" || msg.kind === "report") msg.body.team = team;
   const [method, path, body] = ROUTES[msg.kind](msg);
   const entry = { id: crypto.randomUUID(), at: Date.now(), method, url: backend + path, body: body ? JSON.stringify(body) : "", result: "Sending" };
   await log(entry);
@@ -31,7 +32,9 @@ async function send(msg) {
       headers: { "x-key": demoKey, ...(body && { "content-type": "application/json" }) },
     });
     await log({ ...entry, result: reply.ok ? "Delivered" : `Refused (${reply.status})` });
-    return reply.ok ? await reply.json() : null;
+    const answer = reply.ok ? await reply.json() : null;
+    if (answer?.relaxed) await chrome.storage.local.set({ relaxed: answer.relaxed }); // what security confirmed
+    return answer;
   } catch {
     await log({ ...entry, result: "Failed, server not reached" });
     return null;

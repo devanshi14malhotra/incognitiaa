@@ -1,7 +1,10 @@
 const DAY = (d) => new Date(d + "T12:00:00Z").toLocaleDateString([], { weekday: "short", timeZone: "UTC" });
 
-function draw([info, usage, alerts]) {
+function draw([info, usage, alerts, reports]) {
   $("need").textContent = info.needs_action;
+  const waiting = reports.waiting.length;
+  $("wrong").hidden = !waiting;
+  $("wrong").firstElementChild.textContent = `${waiting} warning${waiting === 1 ? "" : "s"} reported as wrong`;
   $("samples").hidden = !info.samples;
   $("used").textContent = `${usage.used} of ${usage.cap}`;
   $("usebar").ariaValueMax = usage.cap;
@@ -26,7 +29,7 @@ function draw([info, usage, alerts]) {
   })), el("div", { className: "daynames muted", ariaHidden: "true" }, info.trend.map((d) => el("span", {}, DAY(d.day)))));
 }
 
-const load = () => Promise.all([api("/insights"), api("/usage"), api("/alerts")]);
+const load = () => Promise.all([api("/insights"), api("/usage"), api("/alerts"), api("/reports")]);
 async function redraw() { draw(await load()); }
 
 onPress($("getbrief"), $("brief"), async () => {
