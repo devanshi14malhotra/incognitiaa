@@ -28,7 +28,7 @@ def test_alert_rejects_anything_outside_the_lists(client, change):
 
 
 @pytest.mark.parametrize("method,path", [
-    ("get", "/alerts"), ("get", "/insights"), ("get", "/usage"), ("get", "/reveals"), ("post", "/samples"),
+    ("get", "/reports"), ("post", "/reports"), ("patch", "/reports/1"), ("post", "/reports/reset"), ("get", "/alerts"), ("get", "/insights"), ("get", "/usage"), ("get", "/reveals"), ("post", "/samples"),
     ("delete", "/samples"), ("post", "/documents"), ("post", "/documents/suggest-tags"), ("post", "/documents/read"), ("post", "/insights/brief"),
     ("get", "/remediation?issuer=aws"), ("post", "/tool-risk/refresh"), ("get", "/documents"), ("get", "/documents/1"),
     ("get", "/tool-risk?domain=claude.ai"), ("post", "/alerts"), ("post", "/check-masked"), ("post", "/documents/1/reveal/1")])
@@ -40,6 +40,56 @@ def test_every_private_route_needs_the_right_key(client, method, path):
 def test_the_demo_key_is_not_an_admin_or_reveal_key(client):
     assert client.get("/alerts", headers={"x-key": "demo-key", "x-admin-key": "demo-key"}).status_code == 401
     assert client.post("/documents/1/reveal/1", json={"viewer_name": "Test"}, headers=USER | ADMIN).status_code == 401
+
+
+REPORT = {"rule": "password_named", "why": "ordinary_word", "domain": "chatgpt.com", "team": "Sales"}
+
+
+def report_and_review(client, rule, verdict, times=1):
+    for _ in range(times):
+        n = client.post("/reports", json=REPORT | {"rule": rule}, headers=USER).json()["id"]
+        reply = client.patch(f"/reports/{n}", json={"verdict": verdict}, headers=ADMIN)
+    return reply.json()
+
+
+def learned(client):
+    return client.get("/tool-risk?domain=localhost", headers=USER).json()["relaxed"]
+
+
+def test_a_report_waits_for_review_and_holds_no_text(client):
+    assert client.post("/reports", json=REPORT, headers=USER).status_code == 200
+    (row,) = client.get("/reports", headers=ADMIN).json()["waiting"]
+    assert {k: row[k] for k in REPORT} == REPORT and set(row) == {"id", "created_at", "verdict", *REPORT}
+    for change in ({"text": "private words"}, {"why": "private words"}, {"rule": "private words"}, {"team": "Priya"}):
+        reply = client.post("/reports", json=REPORT | change, headers=USER)
+        assert reply.status_code == 422 and "private words" not in reply.text and "Priya" not in reply.text
+    assert client.patch("/reports/999", json={"verdict": "mistake"}, headers=ADMIN).status_code == 404
+
+
+def test_reports_alone_never_change_a_rule(client):
+    for _ in range(20):
+        client.post("/reports", json=REPORT, headers=USER)
+    assert learned(client) == []
+
+
+def test_a_rule_learns_after_three_confirmed_mistakes_and_can_be_reset(client):
+    report_and_review(client, "password_named", "mistake", 2)
+    assert learned(client) == []
+    report_and_review(client, "password_named", "mistake")
+    assert learned(client) == ["password_named"]
+    report_and_review(client, "password_named", "secret", 2)  # now right too often to relax
+    assert learned(client) == []
+    client.post("/reports/reset", json={"rule": "password_named"}, headers=ADMIN)
+    report_and_review(client, "password_named", "mistake", 3)
+    assert learned(client) == ["password_named"]
+    client.post("/reports/reset", json={"rule": "password_named"}, headers=ADMIN)
+    assert learned(client) == []
+
+
+@pytest.mark.parametrize("rule", ["key_format", "login_link", "card", "national_id"])
+def test_exact_formats_are_never_weakened(client, rule):
+    report_and_review(client, rule, "mistake", 5)
+    assert learned(client) == []
 
 
 def test_insights_hide_small_teams_and_count_needs(client):

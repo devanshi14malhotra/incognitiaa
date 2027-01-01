@@ -23,6 +23,7 @@ load_dotenv(HERE / ".env")
 
 import ai  # noqa: E402  (settings must load first)
 import insights  # noqa: E402
+import reports  # noqa: E402
 import tags  # noqa: E402
 from db import connect, seed  # noqa: E402
 
@@ -81,6 +82,21 @@ class Alert(Body):  # fixed lists only: no room for pasted text or names
     team: insights.Team
 
 
+class Report(Body):  # "this isn't a secret": which rule was wrong and why, never the text
+    rule: reports.Rule
+    why: reports.Why
+    domain: insights.Domain
+    team: insights.Team
+
+
+class Review(Body):
+    verdict: Literal["mistake", "secret", "open"]
+
+
+class RuleName(Body):
+    rule: reports.Rule
+
+
 class Status(Body):
     status: Literal["open", "done"]
 
@@ -113,7 +129,7 @@ def health():
 
 @app.get("/tool-risk", dependencies=[user])
 def tool_risk(domain: insights.Domain):
-    return ai.tool_risk(domain)
+    return ai.tool_risk(domain) | {"relaxed": reports.relaxed()}  # the extension learns what security confirmed
 
 
 @app.post("/tool-risk/refresh", dependencies=[admin])
@@ -144,6 +160,29 @@ def set_status(alert_id: int, body: Status):
         if not con.execute("UPDATE alerts SET status=? WHERE id=?", (body.status, alert_id)).rowcount:
             raise HTTPException(404, "No such alert")
     return {"id": alert_id, "status": body.status}
+
+
+@app.post("/reports", dependencies=[user])
+def add_report(body: Report):
+    return {"id": reports.add(body.model_dump())}
+
+
+@app.get("/reports", dependencies=[admin])
+def get_reports():
+    return reports.overview()
+
+
+@app.patch("/reports/{report_id}", dependencies=[admin])
+def review_report(report_id: int, body: Review):
+    if not reports.review(report_id, body.verdict):
+        raise HTTPException(404, "No such report")
+    return reports.overview()
+
+
+@app.post("/reports/reset", dependencies=[admin])
+def reset_rule(body: RuleName):
+    reports.reset(body.rule)
+    return reports.overview()
 
 
 @app.post("/samples", dependencies=[admin])

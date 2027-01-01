@@ -127,6 +127,11 @@
       const start = m.index + whole.length - raw.length + (quoted ? 1 : 0);
       spans.push([start, start + value.length]);
     }
+    return spans;
+  }
+
+  function loginLinks(text) { // https://name:password@site
+    const spans = [];
     for (const m of text.matchAll(/:\/\/[^\s:/@]{1,100}:([^\s/@]{1,100})@/g)) {
       const end = m.index + m[0].length - 1;
       spans.push([end - m[1].length, end]);
@@ -168,6 +173,14 @@
     return value;
   }
 
+  // Rules that security confirmed are often wrong still warn and mask, but no longer block.
+  function judgeAll(findings, relaxed = []) {
+    const level = (list) => judge(new Set(list.map((f) => f.type)));
+    const all = level(findings);
+    if (all[0] !== "high" || level(findings.filter((f) => !relaxed.includes(f.rule)))[0] === "high") return all;
+    return ["medium", "Your security team confirmed that this kind of warning is often wrong, so you can choose."];
+  }
+
   function judge(types) {
     const has = (...t) => t.some((x) => types.has(x));
     if (has("api_key", "password")) return ["high", "A login secret can give someone direct access."];
@@ -181,28 +194,29 @@
 
   function scan(text, options = {}) {
     text = String(text);
-    const { clients, projects } = { ...DEFAULTS, ...options };
+    const { clients, projects, relaxed } = { ...DEFAULTS, ...options };
     const rules = [
-      ["api_key", (t) => every(t, KEY_RULES)],
-      ["api_key", namedKeys],
-      ["api_key", (t) => spokenSecrets(t, SPOKEN_KEY)],
-      ["password", passwords],
-      ["password", (t) => spokenSecrets(t, SPOKEN_PASSWORD)],
-      ["payment", cards],
-      ["national_id", ids],
-      ["email", (t) => every(t, [/(?<![\w.+%-])[\w.+%-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){0,8}\.[A-Za-z][\w-]{1,62}/g])],
-      ["project", (t) => names(t, projects)],
-      ["client", (t) => names(t, clients)],
-      ["phone", phones],
+      ["api_key", "key_format", (t) => every(t, KEY_RULES)],
+      ["api_key", "key_named", namedKeys],
+      ["api_key", "key_spoken", (t) => spokenSecrets(t, SPOKEN_KEY)],
+      ["password", "password_named", passwords],
+      ["password", "login_link", loginLinks],
+      ["password", "password_spoken", (t) => spokenSecrets(t, SPOKEN_PASSWORD)],
+      ["payment", "card", cards],
+      ["national_id", "national_id", ids],
+      ["email", "email", (t) => every(t, [/(?<![\w.+%-])[\w.+%-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){0,8}\.[A-Za-z][\w-]{1,62}/g])],
+      ["project", "project", (t) => names(t, projects)],
+      ["client", "client", (t) => names(t, clients)],
+      ["phone", "phone", phones],
       // A lone "$1" is usually code, not money.
-      ["amount", (t) => every(t, AMOUNTS).filter(([a, b]) => !/^\$\d$/.test(t.slice(a, b)))],
+      ["amount", "amount", (t) => every(t, AMOUNTS).filter(([a, b]) => !/^\$\d$/.test(t.slice(a, b)))],
     ];
     let left = text;
     const spans = [];
-    for (const [type, find] of rules) {
+    for (const [type, rule, find] of rules) {
       for (const [start, end] of find(left).sort((a, b) => a[0] - b[0] || b[1] - a[1])) {
         if (left.slice(start, end).includes(USED)) continue;
-        spans.push({ type, start, end });
+        spans.push({ type, rule, start, end });
         left = left.slice(0, start) + USED.repeat(end - start) + left.slice(end);
       }
     }
@@ -210,24 +224,24 @@
 
     const seen = new Map(), count = {}, findings = [];
     let safe = "", at = 0;
-    for (const { type, start, end } of spans) {
+    for (const { type, rule, start, end } of spans) {
       const id = `${type}:${sameValue(type, text.slice(start, end))}`;
       if (!seen.has(id)) {
         count[type] = (count[type] || 0) + 1;
         seen.set(id, `[${LABELS[type]}_${count[type]}]`);
-        findings.push({ type, placeholder: seen.get(id) });
+        findings.push({ type, rule, placeholder: seen.get(id) });
       }
       safe += text.slice(at, start) + seen.get(id);
       at = end;
     }
     safe += text.slice(at);
-    const [severity, reason] = judge(new Set(findings.map((f) => f.type)));
+    const [severity, reason] = judgeAll(findings, relaxed);
     return { safe, findings, severity, reason };
   }
 
   const mainType = (findings) => ORDER.find((t) => findings.some((f) => f.type === t));
 
-  const api = { scan, mainType, DEFAULTS };
+  const api = { scan, judge: judgeAll, mainType, DEFAULTS };
   if (typeof module !== "undefined") module.exports = api;
   else root.incognitiaaDetector = api;
 })(globalThis);

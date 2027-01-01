@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { scan, mainType } = require("../extension/detector.js");
+const { scan, mainType, judge } = require("../extension/detector.js");
 
 const types = (text, options) => scan(text, options).findings.map((f) => f.type);
 
@@ -69,6 +69,15 @@ test("severity follows the rules", () => {
   assert.strictEqual(level("₹500"), "low");
 });
 
+test("a rule that security confirmed is often wrong still warns and masks, but no longer blocks", () => {
+  const text = "What does secret: k8s-config mean?", relaxed = ["password_named"];
+  assert.strictEqual(scan(text).severity, "high");
+  assert.deepStrictEqual([scan(text, { relaxed }).severity, scan(text, { relaxed }).safe], ["medium", "What does secret: [PASSWORD_1] mean?"]);
+  assert.strictEqual(scan(`${text} sk-test1234567890abcdef`, { relaxed }).severity, "high"); // another secret still blocks
+  assert.strictEqual(scan("postgres://app:s3cretpw@db.example/x", { relaxed }).severity, "high");
+  assert.strictEqual(judge(scan("Acme").findings, ["client"])[0], "low");
+});
+
 test("client and project names are configurable, including symbols", () => {
   assert.deepStrictEqual(types("Umbrella (UK) and Acme", { clients: ["Umbrella (UK)"] }), ["client"]);
   assert.deepStrictEqual(types("Acme", { clients: [] }), []);
@@ -80,7 +89,7 @@ test("privacy: the result never contains an original value", () => {
     const value = s.match(/[\w@.+-]{6,}$/)?.[0];
     if (value) assert.ok(!JSON.stringify(scan(`x. ${s}\ny`)).includes(value), s);
   }
-  assert.deepStrictEqual(Object.keys(scan("Acme").findings[0]).sort(), ["placeholder", "type"]);
+  assert.deepStrictEqual(Object.keys(scan("Acme").findings[0]).sort(), ["placeholder", "rule", "type"]);
 });
 
 test("an alert reports the most serious type", () => {

@@ -1,4 +1,4 @@
-"""SQLite storage. Alerts have no column that could hold pasted text or a name."""
+"""SQLite storage. Alerts and reports have no column that could hold pasted text or a name."""
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, type TEXT, domain TEXT
   reason_code TEXT, team TEXT, status TEXT DEFAULT 'open', created_at TEXT DEFAULT CURRENT_TIMESTAMP, sample INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY, name TEXT, tagged_text TEXT);
 CREATE TABLE IF NOT EXISTS reveals(id INTEGER PRIMARY KEY, document_id INTEGER, field INTEGER, viewer_name TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, rule TEXT, why TEXT, domain TEXT, team TEXT, verdict TEXT DEFAULT 'open',
   created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS verdicts(domain TEXT PRIMARY KEY, json TEXT, checked_at TEXT);
 CREATE TABLE IF NOT EXISTS tavily_calls(created_at TEXT DEFAULT CURRENT_TIMESTAMP);
